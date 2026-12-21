@@ -2218,9 +2218,9 @@ pub fn run() {
 
     // Single-instance guard: silently exit if another instance is running in this session.
     // Use the local namespace so other users' desktop/RDP sessions remain independent.
-    // Exception: when relaunched after a UI hang (ENV_RELAUNCH set),
+    // Exception: when relaunched after an update or UI hang,
     // wait for the previous instance to release the mutex, then take over.
-    let is_relaunch = std::env::var_os(ENV_RELAUNCH).is_some();
+    let relaunch = std::env::var_os(ENV_RELAUNCH);
     let mutex_name = native_interop::wide_str(&if allow_multiple {
         format!(
             "Local\\ClaudeCodeUsageMonitorHardenedUpstream2-{}",
@@ -2234,9 +2234,10 @@ pub fn run() {
         match handle {
             Ok(h) => {
                 if GetLastError() == ERROR_ALREADY_EXISTS {
-                    if is_relaunch {
+                    if let Some(reason) = relaunch {
                         diagnose::log("relaunch: waiting for previous instance to exit");
-                        let wait_result = WaitForSingleObject(h, 10_000);
+                        let timeout = if reason == "update" { 60_000 } else { 10_000 };
+                        let wait_result = WaitForSingleObject(h, timeout);
                         if wait_result != WAIT_OBJECT_0 && wait_result != WAIT_ABANDONED {
                             diagnose::log(format!(
                                 "startup aborted: previous instance did not exit cleanly ({wait_result:?})"

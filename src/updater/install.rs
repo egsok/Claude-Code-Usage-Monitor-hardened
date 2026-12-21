@@ -83,9 +83,14 @@ impl VerifiedUpdate {
     pub(crate) fn install(self, relaunch_env: &str) -> Result<(), String> {
         let target = std::env::current_exe().map_err(|e| e.to_string())?;
         self.replace(&target, |path| {
-            std::process::Command::new(path)
-                .env(relaunch_env, "1")
-                .spawn()?;
+            let mut command = std::process::Command::new(path);
+            if crate::diagnose::is_enabled() {
+                command.args(["--diagnose", "--diagnose-append"]);
+            }
+            if std::env::args_os().any(|arg| arg == "--no-poll") {
+                command.arg("--no-poll");
+            }
+            command.env(relaunch_env, "update").spawn()?;
             Ok(())
         })
         .map_err(|e| e.to_string())
@@ -168,6 +173,25 @@ fn move_new(from: &Path, to: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn windows_accepts_the_embedded_release_key() {
+        let mut handle = BCRYPT_KEY_HANDLE::default();
+        // SAFETY: the blob is static, and the test owns the imported handle.
+        unsafe {
+            BCryptImportKeyPair(
+                BCRYPT_ECDSA_P256_ALG_HANDLE,
+                None,
+                BCRYPT_ECCPUBLIC_BLOB,
+                &mut handle,
+                PUBLIC_KEY,
+                0,
+            )
+            .ok()
+            .unwrap();
+            BCryptDestroyKey(handle).ok().unwrap();
+        }
+    }
 
     #[test]
     fn signature_binds_version_binary_and_publisher() {
