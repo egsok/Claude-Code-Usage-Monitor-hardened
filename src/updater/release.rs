@@ -55,6 +55,29 @@ mod tests {
     }
 
     #[test]
+    fn stable_channel_reaches_all_three_hardened_builds_without_reoffering_itself() {
+        for current in [
+            "2.23.6-hardened.1",
+            "2.23.6-hardened.2",
+            "2.23.6-hardened.3",
+        ] {
+            let update = release_descriptor(release("v2.23.7"), current)
+                .unwrap()
+                .unwrap();
+            assert_eq!(update.latest_version, "2.23.7");
+            assert!(release_descriptor(release("v2.23.6-hardened.3"), current)
+                .unwrap()
+                .is_none());
+        }
+        assert!(release_descriptor(release("v2.23.7"), "2.23.7")
+            .unwrap()
+            .is_none());
+        let mut preview = release("v2.23.8");
+        preview.prerelease = true;
+        assert!(release_descriptor(preview, "2.23.7").unwrap().is_none());
+    }
+
+    #[test]
     fn informational_checks_need_no_executable_asset_or_digest() {
         let release = release_descriptor(release("v3.0.0"), "2.15.14-hardened.1")
             .unwrap()

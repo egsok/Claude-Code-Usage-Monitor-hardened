@@ -4,7 +4,13 @@ Notable changes to Claude Code Usage Monitor are documented here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
-## [2.23.6-hardened.3] - 2026-12-21
+## [2.23.7] - 2026-12-21
+
+- Use stable version numbers so earlier v2 builds can discover this release.
+  Install 2.23.7 manually. Future signed updates require confirmation and
+  keep a backup of the running EXE. Remove automatic WinGet submission.
+- Replace withdrawn pin-project-lite and Serde packages with 0.2.19 and
+  1.0.230 respectively. The earlier hardened.3 tag was never released.
 
 - Bundle Hardened Duo and three transparent ННВ variants. Weekly-only
   Codex can share a column with Gemini. Keep existing edits and selections.

@@ -924,10 +924,20 @@ impl StudioApp {
     }
 
     fn send_update_action(&mut self) {
-        let message = native_interop::WM_APP_CHECK_FOR_UPDATES;
+        let available = matches!(
+            self.update_status,
+            crate::dashboard::UpdateStatus::Available(_)
+        );
+        let message = if available {
+            native_interop::WM_APP_UPDATE_ACTION
+        } else {
+            native_interop::WM_APP_CHECK_FOR_UPDATES
+        };
         match studio_diagnostics::send_owner_message(self.owner, message) {
             Ok(()) => {
-                self.update_status = crate::dashboard::UpdateStatus::Checking;
+                if !available {
+                    self.update_status = crate::dashboard::UpdateStatus::Checking;
+                }
                 self.last_cache_read = Instant::now();
             }
             Err(error) => self.theme_error = Some(error),
@@ -940,9 +950,7 @@ impl StudioApp {
         let (icon, tooltip) = match &self.update_status {
             UpdateStatus::Available(version) => (
                 LucideIcon::Info,
-                language
-                    .text("Release v{version} is available; updates are manual")
-                    .replace("{version}", version),
+                format!("{} {version}", language.strings().update_to),
             ),
             UpdateStatus::Checking => (
                 LucideIcon::RefreshCw,
@@ -1014,7 +1022,7 @@ impl StudioApp {
     }
 
     pub(super) fn shell(&mut self, ui: &mut egui::Ui) {
-        const GITHUB_URL: &str = "https://github.com/CodeZeno/Claude-Code-Usage-Monitor";
+        const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
         let language = self.language();
         let full_height = ui.available_height();

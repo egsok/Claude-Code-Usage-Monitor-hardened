@@ -604,6 +604,9 @@ mod monitor_reconnection {
         assert_eq!(app.undo_stack.len(), 1);
         assert!(app.context_menu_dirty);
         assert_eq!(app.settings.poll_interval_ms, POLL_5_MIN);
+        app.request_update_action();
+        replacement.assert_message(native_interop::WM_APP_UPDATE_ACTION);
+        assert!(!app.update_status.is_busy());
         app.request_refresh();
         assert!(app.settings_error.is_none());
         replacement.assert_message(WM_APP_REFRESH_NOW);
@@ -1660,10 +1663,7 @@ fn version_text_and_trailing_icon_share_one_update_button() {
             output.textures_delta.clear();
             let (icon, tooltip) = if matches!(status, crate::dashboard::UpdateStatus::Available(_))
             {
-                (
-                    LucideIcon::Info,
-                    "Release v9.8.7 is available; updates are manual",
-                )
+                (LucideIcon::Info, "Update to 9.8.7")
             } else {
                 (LucideIcon::RefreshCw, "Check for updates")
             };
@@ -1697,7 +1697,7 @@ fn version_text_and_trailing_icon_share_one_update_button() {
             });
             assert!(
                 app.pending_unsaved_action.is_none(),
-                "an informational check must not interrupt unsaved theme work"
+                "requesting an update must not discard unsaved theme work"
             );
             assert!(app.dirty);
             assert!(app

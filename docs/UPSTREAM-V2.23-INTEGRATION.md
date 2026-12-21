@@ -25,7 +25,8 @@ persists outside Computer Use remain unverified; no placement changes were made.
 - taskbar_auto_eject=false remains distinct from the new lock_taskbar setting.
 - Upstream GUI 0.37, WARP fallback, optional Copilot and compatible fixes are merged.
 - Settings are saved as atomic field transactions, including new UI options.
-- Informational-only updates remain; upstream download/apply/WinGet code is excluded.
+- The original integration excluded upstream download/apply/WinGet code.
+  From 2.23.7 the fork supports [signed updates on confirmation](updater.md).
 - Existing decimal-day countdown and compact Fable layout remain; Copilot UI is added.
   Generic scoped quotas remain available to custom themes without guessing a model.
 - Hardened application/profile/startup names and Windows system-proxy support remain.

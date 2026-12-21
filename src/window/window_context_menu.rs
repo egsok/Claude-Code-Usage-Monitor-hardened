@@ -123,11 +123,19 @@ unsafe fn append_context_menu_items(
             }
             ContextMenuItemKind::Action { action } => {
                 let id = 1_000 + actions.len();
-                let label = native_interop::wide_str(&context_menu::rendered_label(
-                    language,
-                    &item.label,
-                    context,
-                ));
+                let mut label = context_menu::rendered_label(language, &item.label, context);
+                if matches!(action, ContextMenuAction::CheckForUpdates) {
+                    if let Some(UpdateStatus::Available(release)) =
+                        lock_state().as_ref().map(|state| &state.update_status)
+                    {
+                        label = format!(
+                            "{} {}",
+                            language.strings().update_to,
+                            release.latest_version
+                        );
+                    }
+                }
+                let label = native_interop::wide_str(&label);
                 let flags = context_menu_action_flags(action, origin);
                 let _ = AppendMenuW(menu, flags, id, PCWSTR::from_raw(label.as_ptr()));
                 actions.push(action.clone());

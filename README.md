@@ -2,15 +2,17 @@
 
 This branch integrates upstream v2.23.6 and selected fixes from v2.27.1
 with the hardened fork's passive polling, atomic settings and independent
-monitor copies. Version `2.23.6-hardened.3` adds minute countdowns and
+monitor copies. Version `2.23.7` adds minute countdowns and
 four [editable Duo themes](USER_GUIDE.md#use-two-columns-for-three-services).
 See the release notes for installation and known limitations.
 
-**Release:** [2.23.6-hardened.3](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.6-hardened.3).
-**Release notes and known limitations:** [details](.github/release-notes/v2.23.6-hardened.3.md).
+**Release:** [2.23.7](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.7).
+**Release notes and known limitations:** [details](.github/release-notes/v2.23.7.md).
 **Integration:** [decisions and validation](docs/UPSTREAM-V2.23-INTEGRATION.md).
 V2 keeps its separate profile/startup identity. It does not launch
-provider agents, refresh credentials, or download/replace its executable.
+provider agents or refresh credentials. Install 2.23.7 manually. For later
+stable releases, click the dashboard version and confirm to download,
+verify the release signature and restart. See [updates](docs/updater.md).
 
 Claude statistics use only `GET /api/oauth/usage`: no Messages API probes,
 including when reset fields are absent. Automatic cycles wait at least the selected

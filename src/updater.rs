@@ -1,7 +1,8 @@
-//! Informational release checks. This experiment never installs updates.
+//! Automatic checks read metadata only. Installation requires confirmation.
 
 use std::time::Duration;
 
+pub(crate) mod install;
 mod release;
 pub use release::ReleaseDescriptor;
 use release::{release_descriptor, GitHubRelease};
@@ -12,19 +13,23 @@ pub enum UpdateCheckResult {
     Available(ReleaseDescriptor),
 }
 
-pub fn check_for_updates() -> Result<UpdateCheckResult, String> {
-    let (owner, repo) = github_repo()?;
-    let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/latest");
+fn github_agent() -> ureq::Agent {
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::NativeTls)
         .root_certs(ureq::tls::RootCerts::PlatformVerifier)
         .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
+    ureq::Agent::config_builder()
         .https_only(true)
         .timeout_global(Some(Duration::from_secs(30)))
         .tls_config(tls)
         .build()
-        .into();
+        .into()
+}
+
+pub fn check_for_updates() -> Result<UpdateCheckResult, String> {
+    let (owner, repo) = github_repo()?;
+    let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/latest");
+    let agent = github_agent();
     let mut response = agent
         .get(&url)
         .header("Accept", "application/vnd.github+json")
@@ -81,7 +86,7 @@ mod tests {
             "Command::",
             "std::fs::",
             "--apply-update",
-            "download_release_asset",
+            "install::download(",
         ] {
             assert!(
                 !production.contains(forbidden),

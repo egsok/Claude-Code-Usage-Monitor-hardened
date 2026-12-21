@@ -52,6 +52,10 @@ pub(super) unsafe extern "system" fn controller_wnd_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     match msg {
+        WM_APP_INSTALL_READY => {
+            finish_update(hwnd);
+            LRESULT(0)
+        }
         WM_CLOSE | WM_APP_QUIT => {
             diagnose::log("controller: application shutdown requested");
             let _ = DestroyWindow(hwnd);

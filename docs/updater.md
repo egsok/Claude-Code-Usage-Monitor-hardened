@@ -1,32 +1,59 @@
-# Update policy for hardened v2
+# Updates for the hardened Windows fork
 
-The portable application never downloads, replaces or executes an update EXE.
-Its release check is informational and reads this fork's latest stable GitHub
-release. V2 is now the Latest release; checks can offer it, but installation
-remains manual. Any future prereleases are not offered by that check.
+## Getting onto the stable channel
 
-## Manual update
+Install 2.23.7 manually if you have an earlier build. Earlier hardened v2 builds
+check this fork's GitHub Latest but ignore tags with prerelease suffixes.
+The fork now uses stable vMAJOR.MINOR.PATCH tags independently of upstream.
+The old v2.23.6-hardened.3 tag was never published as a release.
+
+From 2.23.7, the background check requests metadata only, normally every 24 hours.
+Click the version in the dashboard or use **Settings → Check for updates** in
+the default context menu. Save any edits before accepting the restart prompt.
+Decline to keep the running version. A writable installation folder is required.
+No elevation, package manager, provider sign-in or startup change is involved.
+
+## Manual update and recovery
 
 1. Download the EXE and SHA256SUMS.txt from the same release.
 2. Compare the EXE SHA-256 using PowerShell `Get-FileHash`.
 3. Close the monitor and retain the old EXE for rollback.
-4. Replace the EXE at its existing path and start it. Keep the profile and
-   provider credentials; path-based routing and startup continue using that path.
+4. Replace the EXE at its existing path and start it. Retain the profile and
+   provider credentials. V1 and v2 use separate profiles.
 
-For rollback, close the monitor and put the saved EXE back at the same path.
-V1 and v2 use separate profiles; replacing one with the other is not a profile migration.
+The in-app installer keeps the old image beside the EXE with a
+`.<version>.<process-id>.bak` suffix. It attempts to restore that file if
+moving the new file or starting its process fails. A successful process
+launch does not prove the new UI started. A power loss between renames
+can require manual recovery. Close the monitor and restore the saved
+file to the original EXE name to roll back.
 
-## Release integrity and limits
+## Signing and release checks
 
-The release workflow builds the tagged commit using the lockfile and Rust 1.95.0,
-checks the version, writes SHA256SUMS.txt, and uploads an EXE plus checksum as a draft.
-Prereleases are not marked Latest or submitted to WinGet. The draft is published
-after its assets and metadata are verified.
+Only a newer stable release is offered. After confirmation, the monitor
+requests `claude-code-usage-monitor.exe.sig` and the EXE from fixed GitHub
+release paths for this fork. It checks the signature before staging any
+file and compares the installed bytes under a read lock before launch.
+Missing or invalid signatures block in-app installation.
 
-A checksum detects corruption relative to the published file; it is not an
-Authenticode signature or protection against a compromised publishing account.
-CI and local binaries built from the same source may differ; only matching hashes
-prove identical files. Check the checksum shipped with the downloaded release.
+The signature uses ECDSA P-256, SHA-256 and the 64-byte P1363 format.
+Sign the following concatenated bytes, with LF separators and no BOM.
 
-`cargo +1.95.0 test --locked updater` covers informational-release safeguards.
-There is no portable download/install helper in this fork.
+- ASCII `egsok/Claude-Code-Usage-Monitor-hardened/windows-x64/v1` and LF
+- The exact stable version without the leading v and LF
+- The unmodified Windows EXE, at most 64 MiB
+
+CI builds the tagged commit with Rust 1.95.0 and the lockfile and creates
+a two-file draft. After checking the tag, build, release notes, version
+and checksums, the maintainer signs the downloaded CI asset locally.
+Use the private key corresponding to `src/updater/release-key.blob`
+(CNG ECCPUBLICBLOB). Never upload private key material. Add the detached
+signature to the draft, download and verify all three files, then publish
+as Latest. There is no automatic WinGet submission.
+
+This is an application signature, separate from Authenticode. It does
+not protect a first manual install, a compromised signing account or a
+compromised build that the maintainer signs. Losing the signing key
+without first shipping a replacement trust key requires a manual update.
+Run `cargo +1.95.0 test --locked updater` on Windows to test version
+checks, signature rejection, replacement and rollback on disposable files.

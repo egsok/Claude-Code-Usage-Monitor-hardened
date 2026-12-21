@@ -187,20 +187,88 @@ fn publish_update_status(state: &AppState) {
 }
 
 fn perform_update_action(hwnd: HWND) {
-    let release = lock_state()
-        .as_ref()
-        .and_then(|state| match &state.update_status {
-            UpdateStatus::Available(release) => Some(release.clone()),
+    let hwnd = controller_for(hwnd);
+    let available = {
+        let mut state = lock_state();
+        let Some(state) = state.as_mut() else { return };
+        match &state.update_status {
+            UpdateStatus::Available(release) => {
+                let release = release.clone();
+                state.update_status = UpdateStatus::Checking;
+                publish_update_status(state);
+                Some((release, state.language.strings()))
+            }
             _ => None,
-        });
-    if let Some(release) = release {
-        open_web_url(
-            hwnd,
-            &release.release_url,
-            "release page could not be opened",
-        );
-    } else {
+        }
+    };
+    let Some((release, strings)) = available else {
         begin_update_check(hwnd, true);
+        return;
+    };
+    let question = strings
+        .update_prompt_now
+        .replace("{version}", &release.latest_version);
+    let question = native_interop::wide_str(&format!("{question}\n\n{}", release.release_url));
+    let title = native_interop::wide_str(strings.updates);
+    let answer = unsafe {
+        MessageBoxW(
+            Some(hwnd),
+            PCWSTR(question.as_ptr()),
+            PCWSTR(title.as_ptr()),
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION,
+        )
+    };
+    if answer != IDYES {
+        if let Some(state) = lock_state().as_mut() {
+            state.update_status = UpdateStatus::Available(release);
+            publish_update_status(state);
+        }
+        return;
+    }
+
+    let controller = SendHwnd::from_hwnd(hwnd);
+    std::thread::spawn(move || {
+        let result = updater::install::download(&release);
+        *PENDING_UPDATE.lock().unwrap() = Some(result);
+        unsafe {
+            let _ = PostMessageW(
+                Some(controller.to_hwnd()),
+                WM_APP_INSTALL_READY,
+                WPARAM(0),
+                LPARAM(0),
+            );
+        }
+    });
+}
+
+// Consume verified bytes on the UI thread so normal shutdown cannot interrupt
+// the file swap. No paths, pointers or install authorisation travel via HWND.
+const WM_APP_INSTALL_READY: u32 = WM_APP + 19;
+static PENDING_UPDATE: Mutex<Option<Result<updater::install::VerifiedUpdate, String>>> =
+    Mutex::new(None);
+
+fn finish_update(hwnd: HWND) {
+    let Some(result) = PENDING_UPDATE.lock().unwrap().take() else {
+        return;
+    };
+    match result.and_then(|update| update.install(ENV_RELAUNCH)) {
+        Ok(()) => unsafe {
+            let _ = DestroyWindow(hwnd);
+        },
+        Err(error) => {
+            let strings = {
+                let mut state = lock_state();
+                let Some(state) = state.as_mut() else { return };
+                state.update_status = UpdateStatus::Idle;
+                publish_update_status(state);
+                state.language.strings()
+            };
+            show_error_message(
+                hwnd,
+                strings.updates,
+                &format!("{}.\n\n{error}", strings.update_failed),
+            );
+        }
     }
 }
 
@@ -1623,15 +1691,18 @@ fn begin_update_check_with(
                     }
                 }
                 save_state_settings();
-                if interactive {
-                    show_info_message(
-                        hwnd,
-                        strings.update_available,
-                        &format!("{}\n\n{}", release.latest_version, release.release_url),
-                    );
-                }
                 if let Some(state) = lock_state().as_ref() {
                     publish_update_status(state);
+                }
+                if interactive {
+                    unsafe {
+                        let _ = PostMessageW(
+                            Some(hwnd),
+                            native_interop::WM_APP_UPDATE_ACTION,
+                            WPARAM(0),
+                            LPARAM(0),
+                        );
+                    }
                 }
                 unsafe {
                     let _ = PostMessageW(
