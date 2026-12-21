@@ -15,22 +15,32 @@ allowed to execute and update on the user's machine.
 
 ## Release channels / Версии
 
-- **Latest v2:** [2.23.6-hardened.2](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.6-hardened.2)
-  — upstream v2.23.6 with usage-only Claude polling, bounded refresh, updated Studio
-  and native TLS. Includes **Hardened Compact · 3 rows**, selectable in
-  **Open Dashboard → Theme Studio → Theme** without importing JSON.
-  Existing theme choices and edits are preserved. [Release checks](RELEASE-HARDENED2-2026-11-12.md).
-  [v2 README and installation](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/blob/agent/upstream-v2.23-hardened-integration/README.md);
-  [validation and remaining checks](UPSTREAM-INTEGRATION-2026-11-12.md).
-- **Previous v2 / rollback:** [2.15.14-hardened.5](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.15.14-hardened.5).
-- **Previous v1 release:** [v1.6.4](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v1.6.4).
-  This `main` branch contains v1.7.0 source; it has not been merged with v2.
+**[Download the latest v2 / Скачать последнюю версию v2](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/latest)**
 
-**Важно:** в опубликованной v2 `2.23.6-hardened.2` генерационные пробы Claude
-удалены и проверены локальными тестами. В v1 остаётся резервный запрос Messages API. V2 публикуется
-как Latest с отдельным профилем. Portable-приложение не заменяет EXE автоматически;
-переход с v1 не переносит её профиль. Ограничения визуальной проверки указаны в релизе.
-The v1 documentation below describes v1, including its Messages API fallback.
+- [v2 installation / Установка v2](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/blob/agent/upstream-v2.23-hardened-integration/README.md#installation)
+- [Signed updates and recovery / Обновления и восстановление](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/blob/agent/upstream-v2.23-hardened-integration/docs/updater.md)
+- [Rollback from 2.23.7 / Откат с 2.23.7 на 2.23.6-hardened.2](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.6-hardened.2)
+
+**Upgrading from a v2 build earlier than 2.23.7?** Install the latest release manually.
+Download the EXE from **Assets**, verify it against `SHA256SUMS.txt`, close
+the monitor, back up the old EXE and replace it at the same path. Start the
+new EXE. For future releases, click the version in the dashboard and confirm.
+The monitor verifies the release signature before replacing the EXE and restarting.
+
+**Переход со старых сборок v2 на 2.23.7 или новее выполняется вручную.**
+Скачайте EXE из **Assets**, сверьте его SHA-256 с `SHA256SUMS.txt` и закройте монитор. Сохраните копию
+прежнего EXE, замените его новым по тому же пути и запустите. В следующий раз
+нажмите на номер версии в настройках и подтвердите обновление. Монитор проверит
+подпись выпуска, заменит EXE и перезапустится.
+
+**v1 → v2.** V2 uses a separate profile and reads Claude usage without sending
+Messages API probes. It does not import v1 settings automatically.
+У v2 отдельный профиль. Настройки из v1 автоматически не переносятся.
+Для проверки лимитов Claude в v2 нет резервного запроса к Messages API.
+
+The sections below cover **v1** (`main`, source version 1.7.0).
+Ниже описана **v1** с резервным запросом к Messages API.
+[v1.6.4 release / Выпуск v1.6.4](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v1.6.4).
 
 ## English
 
@@ -63,9 +73,7 @@ malicious intent. This fork simply adopts a narrower trust model.
   credentials. The last successful Claude usage snapshot persists across app
   restarts without storing credentials. Any required login remains a manual
   user action.
-- Disables executable download and replacement for portable builds.
-- Keeps release checks informational. A dedicated WinGet package will be the
-  only supported automatic update path once it is published.
+- Portable v1 checks for releases without downloading or replacing its EXE.
 - Includes a regression test that guards against reintroducing background agent
   CLI launches.
 - Uses a repository and future package identity separate from the upstream app.
@@ -145,9 +153,8 @@ If you use Claude Code through WSL, that is supported too. The monitor can read 
 
 ## Install
 
-The dedicated hardened WinGet package is not published yet. Until it is available,
-build from source or download `claude-code-usage-monitor.exe` from this fork's
-[Releases](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases) page.
+For v1, build from `main` or download `claude-code-usage-monitor.exe` from
+[v1.6.4](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v1.6.4).
 
 For portable use with **Start with Windows**, place the executable in a stable
 folder before enabling the option. Recommended per-user location:
@@ -159,8 +166,7 @@ folder before enabling the option. Recommended per-user location:
 Do not enable startup from a temporary download or build directory: the Run
 entry intentionally follows the exact executable that enabled it.
 
-Portable builds never update themselves. Once the dedicated package is published,
-WinGet will be the only supported update channel.
+Portable v1 updates require manual installation.
 
 ## Use
 
@@ -286,7 +292,7 @@ Notes:
 - If your Codex token expires, the app reports an authentication error and waits for you to sign in manually.
 - The app never launches Claude Code or Codex CLI commands in the background
 - If your Antigravity token is expired, open Antigravity and sign in again. The monitor does not write Windows Credential Manager entries itself.
-- Portable installs never download or replace executable files
+- Portable v1 installs never download or replace executable files
 - Proxies should be trusted because proxied usage requests include your OAuth bearer token inside the TLS connection
 
 ## How It Works
@@ -340,10 +346,8 @@ Codex и Google Antigravity прямо в панели задач. Hardened-ве
   автоматически. Последний успешный snapshot использования сохраняется между
   перезапусками без credentials. Если потребуется вход, пользователь выполняет
   его вручную.
-- Portable-версия не скачивает и не заменяет собственный `.exe`.
-- Проверка GitHub Releases только сообщает о новой версии. После публикации
-  отдельного пакета автоматические обновления будут выполняться только через
-  WinGet.
+- Portable-версия v1 только сообщает о новом выпуске. Она не скачивает
+  и не заменяет собственный `.exe`.
 - Добавлен регрессионный тест, запрещающий возвращение фонового запуска агентов.
 - Репозиторий и будущий WinGet package ID отделены от оригинального проекта.
 - Таймеры сброса от 24 часов показывают дни с десятыми долями и округлением вниз
