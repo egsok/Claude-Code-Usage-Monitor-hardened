@@ -54,6 +54,26 @@ const BUNDLED_EDITABLE_THEME_SOURCES: &[(&str, &str, &str)] = &[
         include_str!(concat!(env!("OUT_DIR"), "/hardened-claude-three-rows.json")),
         ".hardened-compact-theme-installed",
     ),
+    (
+        "hardened-duo",
+        include_str!(concat!(env!("OUT_DIR"), "/hardened-duo.json")),
+        ".hardened-duo-theme-installed",
+    ),
+    (
+        "nnv-cream-native-hues",
+        include_str!(concat!(env!("OUT_DIR"), "/nnv-cream-native-hues.json")),
+        ".nnv-cream-native-hues-theme-installed",
+    ),
+    (
+        "nnv-muted-two-inks",
+        include_str!(concat!(env!("OUT_DIR"), "/nnv-muted-two-inks.json")),
+        ".nnv-muted-two-inks-theme-installed",
+    ),
+    (
+        "nnv-cream-mono",
+        include_str!(concat!(env!("OUT_DIR"), "/nnv-cream-mono.json")),
+        ".nnv-cream-mono-theme-installed",
+    ),
 ];
 
 const BUNDLED_THEME_ASSETS: &[(&str, &[u8])] = &[
@@ -1516,7 +1536,7 @@ impl DataContext {
         context.insert("app.version.major", version_parts.next().unwrap_or(0.0));
         context.insert("app.version.minor", version_parts.next().unwrap_or(0.0));
         context.insert("app.version.patch", version_parts.next().unwrap_or(0.0));
-        context.insert("system.dark", crate::theme::is_dark_mode() as u8 as f64);
+        context.insert("system.dark", render_dark() as u8 as f64);
         context.insert("data.poll_ok", runtime.poll_ok as u8 as f64);
         context.insert("data.has_error", runtime.has_error as u8 as f64);
         context.insert(
@@ -1535,7 +1555,7 @@ impl DataContext {
         context.insert_string("i18n.minute_suffix", strings.minute_suffix);
         context.insert_string("i18n.second_suffix", strings.second_suffix);
         context.insert("providers.count", runtime.provider_count() as f64);
-        let now = std::time::SystemTime::now()
+        let now = render_now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|value| value.as_secs_f64())
             .unwrap_or(0.0);
@@ -1828,7 +1848,7 @@ impl DataContext {
                 .map(|value| value.as_secs_f64())
                 .unwrap_or(0.0);
             let seconds = reset
-                .and_then(|value| value.duration_since(std::time::SystemTime::now()).ok())
+                .and_then(|value| value.duration_since(render_now()).ok())
                 .map(|value| value.as_secs_f64())
                 .unwrap_or(0.0);
             (unix, seconds)
@@ -3009,6 +3029,30 @@ fn safe_file_stem(id: &str) -> String {
         value
     }
 }
+
+#[cfg(test)]
+thread_local! {
+    static FIXED_RENDER: std::cell::Cell<Option<(std::time::SystemTime, bool)>> = const { std::cell::Cell::new(None) };
+}
+
+fn render_now() -> std::time::SystemTime {
+    #[cfg(test)]
+    if let Some((now, _)) = FIXED_RENDER.get() {
+        return now;
+    }
+    std::time::SystemTime::now()
+}
+
+fn render_dark() -> bool {
+    #[cfg(test)]
+    if let Some((_, dark)) = FIXED_RENDER.get() {
+        return dark;
+    }
+    crate::theme::is_dark_mode()
+}
+
+#[cfg(test)]
+mod snapshots;
 
 #[cfg(test)]
 mod tests;

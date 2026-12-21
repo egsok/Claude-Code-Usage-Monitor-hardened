@@ -46,6 +46,10 @@ fn build_themes() {
         "classic-vertical.json",
         "minecraft-codex.json",
         "hardened-claude-three-rows.json",
+        "hardened-duo.json",
+        "nnv-cream-native-hues.json",
+        "nnv-muted-two-inks.json",
+        "nnv-cream-mono.json",
     ] {
         let path = Path::new("src/themes").join(name);
         println!("cargo:rerun-if-changed={}", path.display());

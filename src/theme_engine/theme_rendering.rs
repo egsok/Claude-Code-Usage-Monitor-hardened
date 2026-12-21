@@ -122,7 +122,7 @@ pub fn render_theme_surface_with_runtime_at_scale(
         let alpha = ((runtime.floating_card_opacity.min(100) as u32 * 255) / 100) as u8;
         // Match the card to the system theme: a fixed dark card under
         // light-mode content destroys contrast when the widget floats.
-        let dark = crate::theme::is_dark_mode();
+        let dark = render_dark();
         let card_color = if dark {
             Rgba {
                 r: 24,

@@ -4,6 +4,19 @@ Notable changes to Claude Code Usage Monitor are documented here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
+## [2.23.6-hardened.3] - 2026-12-21
+
+- Bundle Hardened Duo and three transparent ННВ variants. Weekly-only
+  Codex can share a column with Gemini. Keep existing edits and selections.
+- Narrow Hardened Compact and display hours and minutes for short
+  countdowns from one hour up to, but excluding, ten hours.
+- Omit missing Codex five-hour limits without hiding a real zero.
+  Show both weekly usage and credits when the five-hour row is free.
+- Recognize shared Gemini quotas mentioning Argon and avoid overlapping
+  a measured secondary taskbar clock without moving the saved anchor.
+- Update cookie, form_urlencoded, serde_json, ureq and url. Keep Windows
+  system proxy support and passive polling.
+
 ## [2.23.6-hardened.2] - 2026-11-12
 
 - Include **Hardened Compact · 3 rows** in the EXE, selectable in Theme Studio

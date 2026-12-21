@@ -275,6 +275,13 @@ pub fn delete_theme(path: &Path) -> Result<(), String> {
 pub fn load_theme(path: &Path) -> Result<ThemeDocument, String> {
     let content = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let mut theme: ThemeDocument = serde_json::from_str(&content).map_err(|e| e.to_string())?;
+    if theme.id == HARDENED_COMPACT_THEME_ID && old_stock_compact(&theme)? {
+        theme = serde_json::from_str(include_str!(concat!(
+            env!("OUT_DIR"),
+            "/hardened-claude-three-rows.json"
+        )))
+        .map_err(|e| e.to_string())?;
+    }
     theme.prepare_runtime();
     let errors = theme.validate();
     if errors.is_empty() {
@@ -282,6 +289,25 @@ pub fn load_theme(path: &Path) -> Result<ThemeDocument, String> {
     } else {
         Err(errors.join("\n"))
     }
+}
+
+// Fingerprint the parsed document, independent of JSON formatting. Only
+// unedited .2 and the first narrow layout upgrade in memory, never on disk.
+fn old_stock_compact(theme: &ThemeDocument) -> Result<bool, String> {
+    use sha2::{Digest, Sha256};
+    const KNOWN: [[u8; 32]; 2] = [
+        [
+            203, 249, 96, 144, 230, 187, 134, 195, 113, 200, 151, 47, 59, 158, 120, 234, 202, 247,
+            123, 162, 111, 164, 173, 10, 98, 28, 90, 36, 223, 83, 165, 124,
+        ],
+        [
+            138, 239, 37, 80, 157, 13, 208, 83, 64, 114, 151, 89, 148, 197, 95, 16, 10, 103, 147,
+            174, 38, 228, 136, 9, 113, 92, 185, 206, 236, 241, 144, 205,
+        ],
+    ];
+    let bytes = serde_json::to_vec(theme).map_err(|e| e.to_string())?;
+    let hash: [u8; 32] = Sha256::digest(bytes).into();
+    Ok(KNOWN.contains(&hash))
 }
 
 pub fn ensure_starter_theme() -> Result<PathBuf, String> {

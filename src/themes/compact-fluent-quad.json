@@ -819,7 +819,7 @@
         {
           "id": "codex-session-segments-dark",
           "name": "dark Codex 5-hour segments",
-          "render": "system.dark",
+          "render": "system.dark && (!codex.available || codex.five_hour.available)",
           "visibility": "100",
           "parent": "codex-provider",
           "y": "11",
@@ -854,7 +854,7 @@
         {
           "id": "codex-session-value-dark",
           "name": "dark Codex 5-hour value",
-          "render": "system.dark",
+          "render": "system.dark && (!codex.available || codex.five_hour.available)",
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
@@ -887,7 +887,7 @@
         {
           "id": "codex-session-segments-light",
           "name": "light Codex 5-hour segments",
-          "render": "1 - system.dark",
+          "render": "1 - system.dark && (!codex.available || codex.five_hour.available)",
           "visibility": "100",
           "parent": "codex-provider",
           "y": "11",
@@ -922,7 +922,7 @@
         {
           "id": "codex-session-value-light",
           "name": "light Codex 5-hour value",
-          "render": "1 - system.dark",
+          "render": "1 - system.dark && (!codex.available || codex.five_hour.available)",
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
@@ -955,10 +955,10 @@
         {
           "id": "codex-weekly-segments-dark",
           "name": "dark Codex 7-day segments",
-          "render": "system.dark",
+          "render": "(system.dark) && (!codex.credits.available || (codex.weekly.available && !codex.five_hour.available))",
           "visibility": "100",
           "parent": "codex-provider",
-          "y": "27",
+          "y": "27 - 8 * (codex.available && !codex.five_hour.available && !codex.credits.available)",
           "width": "ceil(10 / max(1, providers.count)) * 11 - 1",
           "height": "9",
           "background": {
@@ -990,11 +990,11 @@
         {
           "id": "codex-weekly-value-dark",
           "name": "dark Codex 7-day value",
-          "render": "(system.dark) && !codex.credits.available",
+          "render": "(system.dark) && (!codex.credits.available || (codex.weekly.available && !codex.five_hour.available))",
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
-          "y": "25",
+          "y": "25 - 8 * (codex.available && !codex.five_hour.available && !codex.credits.available)",
           "width": "62",
           "height": "13",
           "background": {
@@ -1023,10 +1023,10 @@
         {
           "id": "codex-weekly-segments-light",
           "name": "light Codex 7-day segments",
-          "render": "1 - system.dark",
+          "render": "(1 - system.dark) && (!codex.credits.available || (codex.weekly.available && !codex.five_hour.available))",
           "visibility": "100",
           "parent": "codex-provider",
-          "y": "27",
+          "y": "27 - 8 * (codex.available && !codex.five_hour.available && !codex.credits.available)",
           "width": "ceil(10 / max(1, providers.count)) * 11 - 1",
           "height": "9",
           "background": {
@@ -1058,11 +1058,11 @@
         {
           "id": "codex-weekly-value-light",
           "name": "light Codex 7-day value",
-          "render": "(1 - system.dark) && !codex.credits.available",
+          "render": "(1 - system.dark) && (!codex.credits.available || (codex.weekly.available && !codex.five_hour.available))",
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
-          "y": "25",
+          "y": "25 - 8 * (codex.available && !codex.five_hour.available && !codex.credits.available)",
           "width": "62",
           "height": "13",
           "background": {
@@ -2366,7 +2366,7 @@
           "render": "(system.dark) && codex.credits.available",
           "visibility": "100",
           "parent": "codex-provider",
-          "y": "27",
+          "y": "if(codex.weekly.available && !codex.five_hour.available, 11, 27 - 8 * (codex.available && !codex.five_hour.available))",
           "width": "ceil(10 / max(1, providers.count)) * 11 - 1",
           "height": "9",
           "background": {
@@ -2402,7 +2402,7 @@
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
-          "y": "25",
+          "y": "if(codex.weekly.available && !codex.five_hour.available, 9, 25 - 8 * (codex.available && !codex.five_hour.available))",
           "width": "62",
           "height": "13",
           "background": {
@@ -2434,7 +2434,7 @@
           "render": "(1 - system.dark) && codex.credits.available",
           "visibility": "100",
           "parent": "codex-provider",
-          "y": "27",
+          "y": "if(codex.weekly.available && !codex.five_hour.available, 11, 27 - 8 * (codex.available && !codex.five_hour.available))",
           "width": "ceil(10 / max(1, providers.count)) * 11 - 1",
           "height": "9",
           "background": {
@@ -2470,7 +2470,7 @@
           "visibility": "100",
           "parent": "codex-provider",
           "x": "ceil(10 / max(1, providers.count)) * 11 - 1 + 4",
-          "y": "25",
+          "y": "if(codex.weekly.available && !codex.five_hour.available, 9, 25 - 8 * (codex.available && !codex.five_hour.available))",
           "width": "62",
           "height": "13",
           "background": {

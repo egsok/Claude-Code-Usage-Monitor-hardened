@@ -631,8 +631,10 @@ pub(super) fn format_value(value: f64, format: &str, context: &DataContext) -> S
                 tenths % 10,
                 localized(context, "i18n.day_suffix", "d")
             )
-        } else if hours > 0 {
+        } else if hours >= 10 {
             format!("{hours}{}", localized(context, "i18n.hour_suffix", "h"))
+        } else if hours > 0 {
+            format!("{hours}:{:02}", minutes % 60)
         } else if minutes > 0 {
             format!("{minutes}{}", localized(context, "i18n.minute_suffix", "m"))
         } else if seconds > 0 {

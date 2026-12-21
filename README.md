@@ -1,12 +1,13 @@
 # Claude Code Usage Monitor — Hardened v2
 
-This branch integrates upstream v2.23.6 with the hardened fork's passive
-polling, atomic settings and independent monitor copies. Version:
-`2.23.6-hardened.2`, with the editable compact three-row theme included.
+This branch integrates upstream v2.23.6 and selected fixes from v2.27.1
+with the hardened fork's passive polling, atomic settings and independent
+monitor copies. Version `2.23.6-hardened.3` adds minute countdowns and
+four [editable Duo themes](USER_GUIDE.md#use-two-columns-for-three-services).
 See the release notes for installation and known limitations.
 
-**Release:** [2.23.6-hardened.2](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.6-hardened.2).
-**Release notes and known limitations:** [details](.github/release-notes/v2.23.6-hardened.2.md).
+**Release:** [2.23.6-hardened.3](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.6-hardened.3).
+**Release notes and known limitations:** [details](.github/release-notes/v2.23.6-hardened.3.md).
 **Integration:** [decisions and validation](docs/UPSTREAM-V2.23-INTEGRATION.md).
 V2 keeps its separate profile/startup identity. It does not launch
 provider agents, refresh credentials, or download/replace its executable.

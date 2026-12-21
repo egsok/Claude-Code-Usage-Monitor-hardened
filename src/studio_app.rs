@@ -550,7 +550,7 @@ fn preview_countdown_refresh_delay(data: Option<&AppUsageData>) -> Option<Durati
     let now = std::time::SystemTime::now();
     data?
         .all_usage()
-        .flat_map(|usage| [&usage.session, &usage.weekly])
+        .flat_map(|usage| usage.sections())
         .filter_map(|section| section.resets_at?.duration_since(now).ok())
         .map(preview_countdown_delay)
         .min()

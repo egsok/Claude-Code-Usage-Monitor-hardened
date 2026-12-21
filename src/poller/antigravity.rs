@@ -402,6 +402,7 @@ pub(super) fn antigravity_usage_from_summary(
     let mut external_usage = None;
     let mut has_named_pool = false;
     let mut other_groups = Vec::new();
+    let mut merged_gemini = None;
 
     // A summary that returns a group list (even an empty one) answered
     // authoritatively: no recognised window means "no limit data", not a
@@ -409,12 +410,27 @@ pub(super) fn antigravity_usage_from_summary(
     let answered = response.groups.is_some();
     let groups = response.groups.unwrap_or_default();
     let limits = antigravity_limits_from_summary_groups(&groups);
-    for group in groups {
-        // Argon has its own pool; it must not stand in for the main Gemini pool.
+    for mut group in groups {
         if is_antigravity_separate_gemini_group(&group) {
-            // Its presence also rules out assigning an unrelated sole group
-            // through the unnamed-pool fallback below.
+            // A merged Gemini pool can mention Argon in its description.
+            // Only generic buckets may stand in for a missing main pool.
             has_named_pool = true;
+            if merged_gemini.is_none()
+                && !group
+                    .display_name
+                    .as_deref()
+                    .is_some_and(|name| name.to_ascii_lowercase().contains("argon"))
+            {
+                if let Some(buckets) = &mut group.buckets {
+                    buckets.retain(|bucket| {
+                        bucket.bucket_id.as_deref().is_some_and(|id| {
+                            id.eq_ignore_ascii_case("gemini-5h")
+                                || id.eq_ignore_ascii_case("gemini-weekly")
+                        })
+                    });
+                }
+                merged_gemini = antigravity_usage_from_summary_group(group);
+            }
             continue;
         }
         let is_gemini = is_antigravity_gemini_summary_group(&group);
@@ -442,7 +458,7 @@ pub(super) fn antigravity_usage_from_summary(
         gemini_usage = other_groups.pop();
     }
 
-    let mut usage = if let Some(mut gemini) = gemini_usage {
+    let mut usage = if let Some(mut gemini) = gemini_usage.or(merged_gemini) {
         if let Some(external) = external_usage {
             gemini.external_pool = Some(Box::new(external));
         }

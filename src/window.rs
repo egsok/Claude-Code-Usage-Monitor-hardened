@@ -919,16 +919,13 @@ fn restored_dock_rect(state: &AppState, taskbar: HWND, taskbar_rect: RECT) -> Op
     let mut placement = surface.placement.clone();
     placement.offset_x = offsets.offset_x;
     placement.offset_y = offsets.offset_y;
-    let tray = native_interop::find_child_window(taskbar, "TrayNotifyWnd")
-        .and_then(native_interop::get_window_rect_safe);
-    Some(positioning::surface_screen_rect(
+    Some(positioning::hosted_surface_rect(
         &placement,
         frame.width,
         frame.height,
         scale,
         display.rect,
-        Some(taskbar_rect),
-        tray,
+        Some((taskbar, taskbar_rect)),
     ))
 }
 
@@ -1238,7 +1235,9 @@ fn usage_summary_lines(
                 Some(name) => format!("{} ({name})", language.text(descriptor.display_name)),
                 None => language.text(descriptor.display_name).to_string(),
             };
-            if provider == ProviderId::Claude && !usage.session.available {
+            if matches!(provider, ProviderId::Claude | ProviderId::Codex)
+                && !usage.session.available
+            {
                 lines.push(format!(
                     "{label} {weekly_label}: {}",
                     window_text(&usage.weekly)
@@ -3712,15 +3711,23 @@ mod tray_usage_summary_tests {
     }
 
     #[test]
-    fn claude_summaries_omit_an_absent_five_hour_window() {
+    fn summaries_omit_an_absent_five_hour_window() {
         let mut reading = usage(0.0, 26.0, None);
         reading.session = UsageSection::default();
-        let data = [(ProviderId::Claude, reading)].into_iter().collect();
-        let providers = ProviderSet::from_enabled([ProviderId::Claude]);
+        let data = [
+            (ProviderId::Claude, reading.clone()),
+            (ProviderId::Codex, reading),
+        ]
+        .into_iter()
+        .collect();
+        let providers = ProviderSet::from_enabled([ProviderId::Claude, ProviderId::Codex]);
         for (countdown, expected) in [(false, "26"), (true, "74")] {
             assert_eq!(
                 tray_usage_summary_lines(&data, providers, LanguageId::English, countdown),
-                [format!("Claude Code 7d: {expected}%")]
+                [
+                    format!("Claude Code 7d: {expected}%"),
+                    format!("Codex 7d: {expected}%")
+                ]
             );
             assert_eq!(
                 usage_summary_lines(
@@ -3732,9 +3739,24 @@ mod tray_usage_summary_tests {
                     true,
                     Some(UNIX_EPOCH),
                 ),
-                [format!("Claude Code 7d: {expected}.0%")]
+                [
+                    format!("Claude Code 7d: {expected}.0%"),
+                    format!("Codex 7d: {expected}.0%")
+                ]
             );
         }
+    }
+
+    #[test]
+    fn missing_codex_windows_do_not_report_zero_usage() {
+        let data = [(ProviderId::Codex, UsageData::default())]
+            .into_iter()
+            .collect();
+        let providers = ProviderSet::from_enabled([ProviderId::Codex]);
+        assert_eq!(
+            tray_usage_summary_lines(&data, providers, LanguageId::English, false),
+            ["Codex 7d: --"]
+        );
     }
 
     #[test]

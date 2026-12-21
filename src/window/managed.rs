@@ -402,18 +402,15 @@ fn position_around_collisions(
     let Some(display) = displays.get(copy.display_index) else {
         return false;
     };
-    let tray = native_interop::find_child_window(parent.to_hwnd(), "TrayNotifyWnd")
-        .and_then(native_interop::get_window_rect_safe);
     let width = scaled_theme_dimension(positioned.canvas.width, scale);
     let height = scaled_theme_dimension(positioned.canvas.height, scale);
-    let dock = positioning::surface_screen_rect(
+    let dock = positioning::hosted_surface_rect(
         &positioned.placement,
         width,
         height,
         scale,
         display.rect,
-        Some(bar),
-        tray,
+        Some((parent.to_hwnd(), bar)),
     );
     let ejected = taskbar_collision::should_eject(
         auto_eject,
@@ -529,6 +526,29 @@ pub(super) fn destroy_surfaces() {
     }
 }
 
+// Start a real drag at the visible position even if a measured clock or
+// reduced desktop width has temporarily clamped the saved DIP offset.
+fn drag_offset(copy: &ManagedWindow, rect: RECT) -> Option<i32> {
+    if copy.auto_ejected {
+        return None;
+    }
+    let parent = copy.parent?.to_hwnd();
+    let bar = native_interop::get_taskbar_rect(parent)?;
+    let tray = native_interop::find_child_window(parent, "TrayNotifyWnd")
+        .and_then(native_interop::get_window_rect_safe);
+    Some(visible_offset(rect, bar, tray, copy.dpi))
+}
+
+fn visible_offset(rect: RECT, bar: RECT, tray: Option<RECT>, dpi: u32) -> i32 {
+    let anchor = positioning::system_tray_reference(bar, tray);
+    let offset = if native_interop::is_taskbar_horizontal(bar) {
+        anchor.left - rect.right
+    } else {
+        anchor.top - rect.bottom
+    };
+    monitors::unscale(offset, dpi)
+}
+
 /// Handle drag locally. No copy can overwrite another device's persisted position.
 pub(super) unsafe fn window_message(
     hwnd: HWND,
@@ -547,7 +567,8 @@ pub(super) unsafe fn window_message(
             widget_tooltip::hide();
             let mut cursor = POINT::default();
             let _ = GetCursorPos(&mut cursor);
-            let rect = native_interop::get_window_rect_safe(hwnd).unwrap_or_default();
+            let rect = native_interop::get_window_rect_safe(hwnd)?;
+            let offset = drag_offset(&copy, rect).unwrap_or(copy.offset_dip);
             if let Some(s) = lock_state().as_mut() {
                 if let Some(copy) = s
                     .managed_windows
@@ -560,7 +581,7 @@ pub(super) unsafe fn window_message(
                             x: rect.left,
                             y: rect.top,
                         },
-                        offset: copy.offset_dip,
+                        offset,
                         moved: false,
                     });
                 }
@@ -922,6 +943,40 @@ mod tests {
             );
         }
         assert_eq!(serde_json::to_value(&theme).unwrap(), authored);
+    }
+
+    #[test]
+    fn secondary_clock_clamps_only_overlapping_copies_and_preserves_the_anchor() {
+        let bar = RECT {
+            left: -1920,
+            top: 1032,
+            right: 0,
+            bottom: 1080,
+        };
+        let clock = RECT { left: -78, ..bar };
+        for (offset, scale, expected) in [(0, 1.0, -78), (52, 1.5, -78), (120, 1.5, -180)] {
+            let mut placement = positioning::dock_placement(1, offset, 1.0, true);
+            placement.clamp_taskbar_drag = true;
+            for width in [310, 502] {
+                let raw = positioning::surface_screen_rect(
+                    &placement,
+                    width,
+                    46,
+                    scale,
+                    bar,
+                    Some(bar),
+                    None,
+                );
+                let dock = positioning::clamp_to_tray(raw, bar, Some(clock));
+                assert_eq!((dock.left, dock.right), (expected - width, expected));
+                let dpi = (96.0 * scale) as u32;
+                assert_eq!(
+                    visible_offset(dock, bar, None, dpi),
+                    monitors::unscale(-expected, dpi)
+                );
+                assert_eq!(placement.offset_x, -offset);
+            }
+        }
     }
 
     #[test]

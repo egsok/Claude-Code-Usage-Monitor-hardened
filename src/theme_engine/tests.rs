@@ -489,6 +489,22 @@ fn templates_apply_numeric_character_formats() {
 }
 
 #[test]
+fn compact_countdown_shows_whole_minutes_below_ten_hours() {
+    let context = DataContext::default();
+    for (seconds, expected) in [
+        (59.0, "59s"),
+        (3_599.9, "59m"),
+        (3_600.0, "1:00"),
+        (14_879.9, "4:07"),
+        (35_999.9, "9:59"),
+        (36_000.0, "10h"),
+        (39_599.9, "10h"),
+    ] {
+        assert_eq!(format_value(seconds, "duration_short", &context), expected);
+    }
+}
+
+#[test]
 fn countdown_tenths_never_hide_almost_a_whole_day() {
     let context = DataContext::default();
     for (seconds, expected) in [
@@ -818,10 +834,10 @@ fn usage_lines_handle_loading_errors_missing_resets_and_language() {
     assert_eq!(
         format_template("{reset:duration_short}", &{
             let mut context = ready.clone();
-            context.insert("reset", 3_600.0);
+            context.insert("reset", 36_000.0);
             context
         }),
-        "1시간"
+        "10시간"
     );
     assert_eq!(format_template("{codex.session:usage_line}", &ready), "!");
 }
@@ -2542,6 +2558,38 @@ fn compact_fluent_quad_widget_respects_usage_direction() {
 }
 
 #[test]
+fn compact_layout_narrows_three_providers_without_rewriting_old_or_edited_themes() {
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("compact.json");
+    let source = include_str!("../themes/hardened-claude-three-rows.json");
+    let old = include_str!("../../tests/fixtures/hardened-2.23.6-compact.json");
+    let narrow = old.replace(" * 11 - 1", " * 8 - 1");
+    let runtime = ThemeRuntime::new(true, true, true);
+    for (json, width) in [
+        (source.to_owned(), 381),
+        (old.to_owned(), 381),
+        (narrow, 381),
+        (old.replace("Hardened Compact", "My custom layout"), 417),
+    ] {
+        std::fs::write(&path, &json).unwrap();
+        let theme = load_theme(&path).unwrap();
+        let rendered = render_theme_surface_with_runtime(&theme, 0, None, runtime);
+        assert!(rendered.warnings.is_empty());
+        assert_eq!((rendered.width, rendered.height), (width, 46));
+        let gate = theme.surfaces[0]
+            .children
+            .iter()
+            .find(|o| o.id == "codex-session-value-dark")
+            .unwrap();
+        assert_eq!(
+            gate.render.0.contains("codex.five_hour.available"),
+            width == 381
+        );
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), json);
+    }
+}
+
+#[test]
 fn bundled_hardened_compact_keeps_three_claude_rows_in_taskbar_height() {
     let (_, source, _) = BUNDLED_EDITABLE_THEME_SOURCES
         .iter()
@@ -2594,6 +2642,42 @@ fn bundled_hardened_compact_upgrades_old_library_without_overwriting_or_resurrec
     std::fs::remove_file(&path).unwrap();
     ensure_bundled_editable_themes(&themes, &assets).unwrap();
     assert!(!path.exists(), "a deleted editable theme must stay deleted");
+}
+
+#[test]
+fn duo_upgrade_preserves_imports_and_does_not_restore_deleted_themes() {
+    let root = tempfile::tempdir().unwrap();
+    let themes = root.path();
+    let assets = themes.join("assets");
+    for marker in [
+        ".minecraft-theme-installed",
+        ".hardened-compact-theme-installed",
+    ] {
+        std::fs::write(themes.join(marker), b"1").unwrap();
+    }
+    let imported = themes.join("hardened-duo.json");
+    let custom = include_str!("../themes/hardened-duo.json").replace("Hardened Duo", "My Duo");
+    std::fs::write(&imported, &custom).unwrap();
+    ensure_bundled_editable_themes(themes, &assets).unwrap();
+    assert_eq!(std::fs::read_to_string(&imported).unwrap(), custom);
+    let palette = themes.join("nnv-cream-native-hues.json");
+    assert_eq!(load_theme(&palette).unwrap().name, "ННВ · Крем и цвета");
+    assert_eq!(
+        std::fs::read_dir(themes)
+            .unwrap()
+            .filter(|entry| entry
+                .as_ref()
+                .unwrap()
+                .path()
+                .extension()
+                .is_some_and(|ext| ext == "json"))
+            .count(),
+        4
+    );
+    std::fs::remove_file(&palette).unwrap();
+    std::fs::remove_file(&imported).unwrap();
+    ensure_bundled_editable_themes(themes, &assets).unwrap();
+    assert!(!palette.exists() && !imported.exists());
 }
 
 #[test]
@@ -3190,6 +3274,128 @@ fn absent_windows_and_monthly_labels_are_defined_for_every_provider() {
 }
 
 #[test]
+fn weekly_only_codex_hides_the_session_but_idle_sessions_stay_visible() {
+    use crate::models::{UsageData, UsageSection};
+    let compact = include_str!("../themes/hardened-claude-three-rows.json");
+    for &(id, source) in BUILTIN_THEME_SOURCES
+        .iter()
+        .chain(&[(HARDENED_COMPACT_THEME_ID, compact)])
+    {
+        let theme: ThemeDocument = serde_json::from_str(source).unwrap();
+        for available in [false, true] {
+            let usage = AppUsageData::from_iter([(
+                ProviderId::Codex,
+                UsageData {
+                    session: UsageSection {
+                        available,
+                        ..Default::default()
+                    },
+                    weekly: UsageSection {
+                        available: true,
+                        percentage: 26.0,
+                        resets_at: None,
+                    },
+                    ..Default::default()
+                },
+            )]);
+            for multi in [false, true] {
+                let runtime = ThemeRuntime::new(multi, true, multi).with_host_dimensions(62, 1440);
+                let mut context =
+                    DataContext::from_usage_with_runtime(Some(&usage), &Canvas::default(), runtime);
+                for dark in [0.0, 1.0] {
+                    context.insert("system.dark", dark);
+                    let visible = |prefix: &str| {
+                        theme.surfaces[0]
+                            .children
+                            .iter()
+                            .filter(|o| {
+                                o.id.starts_with(prefix)
+                                    && evaluate(&o.render.0, &context).unwrap() != 0.0
+                            })
+                            .count()
+                    };
+                    assert_eq!(
+                        visible("codex-session-"),
+                        if available { 2 } else { 0 },
+                        "{id}"
+                    );
+                    assert_eq!(visible("codex-weekly-"), 2, "{id}");
+                    if matches!(id, CLASSIC_THEME_ID | HARDENED_COMPACT_THEME_ID) {
+                        assert_eq!(
+                            visible("session-label"),
+                            usize::from(available || multi),
+                            "{id}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn codex_balance_uses_the_free_row_without_displacing_weekly_usage() {
+    use crate::models::{CreditsSection, UsageData, UsageSection};
+    let compact = include_str!("../themes/hardened-claude-three-rows.json");
+    for &(id, source) in BUILTIN_THEME_SOURCES
+        .iter()
+        .chain(&[(HARDENED_COMPACT_THEME_ID, compact)])
+    {
+        let theme: ThemeDocument = serde_json::from_str(source).unwrap();
+        let rows = &theme.surfaces[0].children;
+        if !rows.iter().any(|row| row.id == "codex-credits-value-dark") {
+            continue;
+        }
+        for (session, weekly) in [(false, true), (true, true), (false, false)] {
+            let usage = AppUsageData::from_iter([(
+                ProviderId::Codex,
+                UsageData {
+                    session: UsageSection {
+                        available: session,
+                        ..Default::default()
+                    },
+                    weekly: UsageSection {
+                        available: weekly,
+                        ..Default::default()
+                    },
+                    credits: Some(CreditsSection {
+                        percentage: 25.0,
+                        remaining: 24.1,
+                        total: 40.83,
+                    }),
+                    ..Default::default()
+                },
+            )]);
+            for multi in [true, false] {
+                let runtime = ThemeRuntime::new(multi, true, multi).with_host_dimensions(62, 1440);
+                let mut ctx =
+                    DataContext::from_usage_with_runtime(Some(&usage), &Canvas::default(), runtime);
+                for (dark, mode) in [(1.0, "dark"), (0.0, "light")] {
+                    ctx.insert("system.dark", dark);
+                    for part in ["segments", "value"] {
+                        let top = |key: &str| {
+                            let name = format!("codex-{key}-{part}-{mode}");
+                            let row = rows.iter().find(|r| r.id == name).unwrap();
+                            (evaluate(&row.render.0, &ctx).unwrap() != 0.0)
+                                .then(|| evaluate(&row.y.0, &ctx).unwrap())
+                        };
+                        let balance = top("credits").unwrap();
+                        assert_eq!(top("session").is_some(), session, "{id}");
+                        assert_eq!(top("weekly").is_some(), weekly && !session, "{id}");
+                        if let Some(y) = top("weekly") {
+                            assert!(balance + 13.0 <= y, "{id}");
+                        }
+                        if let Some(y) = top("session") {
+                            assert!(y + 13.0 <= balance, "{id}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn idle_codex_session_does_not_fall_back_to_a_used_weekly_window() {
     use crate::models::{UsageData, UsageSection};
     let data = AppUsageData::from_iter([(
@@ -3396,7 +3602,10 @@ fn display_summaries_preserve_status_reset_formatting_and_legacy_tokens() {
     // Explicit and legacy summaries can coexist in the same theme.
     let template = "{claude.session:usage_line} / {claude.session.display:usage_line}";
     assert!(validate_template(template, &context).is_empty());
-    assert_eq!(format_template(template, &context), "25% · 1h / 75% · 1h");
+    assert_eq!(
+        format_template(template, &context),
+        "25% · 1:00 / 75% · 1:00"
+    );
     assert_eq!(
         format_template("{claude.session.display:usage_badge}", &context),
         "75%"
@@ -3416,7 +3625,7 @@ fn display_summaries_preserve_status_reset_formatting_and_legacy_tokens() {
         assert_eq!(
             format_template(&token, &context),
             if format == "usage_line" {
-                "75% · 1h"
+                "75% · 1:00"
             } else {
                 "75%"
             }

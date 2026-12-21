@@ -300,17 +300,13 @@ pub(super) fn position_custom_theme_internal(
     let taskbar = native_interop::taskbar_for_monitor(&taskbars, &displays, display.handle);
     let width = scaled_theme_dimension(theme.canvas.width.max(1), scale);
     let height = scaled_theme_dimension(theme.canvas.height.max(1), scale);
-    let tray = taskbar
-        .and_then(|tb| native_interop::find_child_window(tb.hwnd, "TrayNotifyWnd"))
-        .and_then(native_interop::get_window_rect_safe);
-    let rect = surface_screen_rect(
+    let rect = hosted_surface_rect(
         &theme.placement,
         width,
         height,
         scale,
         display.rect,
-        taskbar.map(|tb| tb.rect),
-        tray,
+        taskbar.map(|tb| (tb.hwnd, tb.rect)),
     );
     let (x, y) = (rect.left, rect.top);
     let nest = theme
@@ -950,6 +946,40 @@ pub(super) fn system_tray_reference(taskbar: RECT, tray: Option<RECT>) -> RECT {
     })
 }
 
+pub(super) fn hosted_surface_rect(
+    placement: &theme_engine::Placement,
+    width: i32,
+    height: i32,
+    scale: f64,
+    monitor: RECT,
+    taskbar: Option<(HWND, RECT)>,
+) -> RECT {
+    let tray = taskbar
+        .and_then(|(hwnd, _)| native_interop::find_child_window(hwnd, "TrayNotifyWnd"))
+        .and_then(native_interop::get_window_rect_safe);
+    let bounds = taskbar.map(|(_, rect)| rect);
+    let rect = surface_screen_rect(placement, width, height, scale, monitor, bounds, tray);
+    // A managed copy stores its offset from the original tray anchor. Measuring
+    // a secondary clock may limit that position, never shift the anchor itself.
+    if tray.is_none() && clamps_to_tray(placement) {
+        if let Some((hwnd, bar)) = taskbar {
+            if let Some(clock) = taskbar_collision::measured_tray(hwnd, bar) {
+                return clamp_to_tray(rect, bar, Some(clock));
+            }
+        }
+    }
+    rect
+}
+
+fn clamps_to_tray(placement: &theme_engine::Placement) -> bool {
+    placement.clamp_taskbar_drag
+        && matches!(
+            placement.reference.region,
+            ReferenceRegion::Taskbar | ReferenceRegion::SystemTray
+        )
+        && placement.nest == SurfaceNest::Taskbar
+}
+
 pub(super) fn surface_screen_rect(
     placement: &theme_engine::Placement,
     width: i32,
@@ -982,39 +1012,31 @@ pub(super) fn surface_screen_rect(
         vertical_anchor_factor(placement.surface_vertical.unwrap_or(placement.vertical)),
         (placement.offset_y as f64 * scale).round() as i32,
     );
-    let (x, y) = if placement.clamp_taskbar_drag
-        && matches!(
-            placement.reference.region,
-            ReferenceRegion::Taskbar | ReferenceRegion::SystemTray
-        )
-        && placement.nest == SurfaceNest::Taskbar
-    {
-        if let Some(tb) = taskbar {
-            if native_interop::is_taskbar_horizontal(tb) {
-                let max_x = tray
-                    .map(|t| t.left - width)
-                    .unwrap_or(tb.right - width)
-                    .max(tb.left);
-                (x.clamp(tb.left, max_x), y)
-            } else {
-                let max_y = tray
-                    .map(|t| t.top - height)
-                    .unwrap_or(tb.bottom - height)
-                    .max(tb.top);
-                (x, y.clamp(tb.top, max_y))
-            }
-        } else {
-            (x, y)
-        }
-    } else {
-        (x, y)
-    };
-    RECT {
+    let rect = RECT {
         left: x,
         top: y,
         right: x + width,
         bottom: y + height,
+    };
+    match taskbar {
+        Some(bar) if clamps_to_tray(placement) => clamp_to_tray(rect, bar, tray),
+        _ => rect,
     }
+}
+
+pub(super) fn clamp_to_tray(mut rect: RECT, bar: RECT, tray: Option<RECT>) -> RECT {
+    if native_interop::is_taskbar_horizontal(bar) {
+        let width = rect.right - rect.left;
+        let end = tray.map_or(bar.right, |t| t.left);
+        rect.left = rect.left.clamp(bar.left, (end - width).max(bar.left));
+        rect.right = rect.left + width;
+    } else {
+        let height = rect.bottom - rect.top;
+        let end = tray.map_or(bar.bottom, |t| t.top);
+        rect.top = rect.top.clamp(bar.top, (end - height).max(bar.top));
+        rect.bottom = rect.top + height;
+    }
+    rect
 }
 
 pub(super) fn auto_eject_origin(widget: RECT, taskbar: RECT, monitor: RECT) -> POINT {

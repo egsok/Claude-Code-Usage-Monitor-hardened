@@ -1,6 +1,25 @@
 use super::*;
 
 #[test]
+fn local_countdown_wakes_when_the_displayed_unit_changes() {
+    for (seconds, delay) in [
+        (59, 1),
+        (3_600, 1),
+        (14_825, 6),
+        (35_999, 60),
+        (36_000, 1),
+        (37_800, 1_801),
+        (86_400, 1),
+        (95_041, 2),
+    ] {
+        assert_eq!(
+            time_until_display_change_from_secs(seconds),
+            Duration::from_secs(delay)
+        );
+    }
+}
+
+#[test]
 fn provider_sources_cannot_launch_agents_or_copy_credentials() {
     fn check(path: &std::path::Path) {
         if path.is_dir() {
@@ -990,8 +1009,82 @@ fn antigravity_summary_exposes_every_group_and_window_as_limits() {
 }
 
 #[test]
+fn antigravity_merged_gemini_pool_that_mentions_argon_still_shows() {
+    // Since late Nov 2026 Gemini is one pool ("Gemini Models", gemini-5h / gemini-weekly)
+    // whose text names Argon among its models. With no other Gemini group it is the pool.
+    let response: antigravity::AntigravityQuotaSummaryResponse = serde_json::from_str(
+        r#"{"groups":[
+            {"displayName":"Gemini Models","description":"Gemini 4 Argon, Gemini 4 Neon and Gemini 3.8 Flash","buckets":[
+                {"bucketId":"gemini-weekly","window":"weekly","remainingFraction":0.94},
+                {"bucketId":"gemini-5h","window":"5h","remainingFraction":0.76}]},
+            {"displayName":"Claude and GPT models","buckets":[
+                {"bucketId":"3p-weekly","window":"weekly","remainingFraction":1},
+                {"bucketId":"3p-5h","window":"5h","remainingFraction":1}]}
+        ]}"#,
+    )
+    .unwrap();
+    let usage = antigravity::antigravity_usage_from_summary(response).expect("usage");
+    assert!((usage.session.percentage - 24.0).abs() < 0.001);
+    assert!((usage.weekly.percentage - 6.0).abs() < 0.001);
+    assert!(usage.external_pool.is_some());
+}
+
+#[test]
+fn antigravity_live_quota_summary_from_issue_231_shows_gemini() {
+    // The retrieveUserQuotaSummary groups reported on #231 and #233, with the
+    // reset times removed.
+    let response: antigravity::AntigravityQuotaSummaryResponse = serde_json::from_str(
+        r#"{"groups":[
+            {"displayName":"Gemini Models",
+             "description":"Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Gemini 3.8 Flash",
+             "buckets":[
+                {"bucketId":"gemini-weekly","displayName":"Weekly Limit Remaining","window":"weekly","remainingFraction":0.7},
+                {"bucketId":"gemini-5h","displayName":"Five Hour Limit Remaining","window":"5h","remainingFraction":0.4}]},
+            {"displayName":"Claude and GPT models",
+             "description":"Models within this group: Claude Opus 5.5, Claude Sonnet 5.5, GPT-OSS 120B",
+             "buckets":[
+                {"bucketId":"3p-weekly","displayName":"Weekly Limit Remaining","window":"weekly","remainingFraction":0.9},
+                {"bucketId":"3p-5h","displayName":"Five Hour Limit Remaining","window":"5h","remainingFraction":0.5}]}
+        ]}"#,
+    )
+    .unwrap();
+    let usage = antigravity::antigravity_usage_from_summary(response).expect("usage");
+    assert!((usage.session.percentage - 60.0).abs() < 0.001);
+    assert!((usage.weekly.percentage - 30.0).abs() < 0.001);
+    let external = usage.external_pool.expect("Claude and GPT pool");
+    assert!((external.session.percentage - 50.0).abs() < 0.001);
+    assert!((external.weekly.percentage - 10.0).abs() < 0.001);
+}
+
+#[test]
+fn antigravity_prefers_explicit_gemini_and_never_mixes_argon_buckets() {
+    let merged = serde_json::json!({"description": "Gemini and Argon", "buckets": [
+        {"bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 0.25},
+        {"bucketId": "gemini-4-argon-5h", "window": "5h", "remainingFraction": 0.5}
+    ]});
+    let main = serde_json::json!({"displayName": "Gemini Models", "buckets": [
+        {"bucketId": "gemini-weekly", "window": "weekly", "remainingFraction": 1.0}
+    ]});
+    for (groups, expected) in [
+        (vec![merged.clone()], 75.0),
+        (vec![merged.clone(), main.clone()], 0.0),
+        (vec![main, merged], 0.0),
+    ] {
+        let summary = serde_json::from_value(serde_json::json!({"groups": groups})).unwrap();
+        let usage = antigravity::antigravity_usage_from_summary(summary).unwrap();
+        assert!(usage.weekly.available);
+        assert_eq!(usage.weekly.percentage, expected);
+        assert!(!usage.session.available);
+    }
+}
+
+#[test]
 fn antigravity_argon_never_fills_the_main_pool_without_other_named_pools() {
     for (identity, bucket_identity) in [
+        (
+            serde_json::json!({"displayName": "Gemini 4 Argon"}),
+            serde_json::json!({"bucketId": "gemini-weekly"}),
+        ),
         (
             serde_json::json!({"displayName": "Gemini 4 Argon"}),
             serde_json::json!({}),

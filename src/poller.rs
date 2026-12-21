@@ -587,21 +587,14 @@ pub fn time_until_display_change(resets_at: Option<SystemTime>) -> Option<Durati
 }
 
 fn time_until_display_change_from_secs(total_secs: u64) -> Duration {
-    let total_mins = total_secs / 60;
-    let total_hours = total_secs / 3600;
-    let total_days = total_secs / 86400;
-
-    let current_bucket_start = if total_days >= 1 {
-        total_days * 86400
-    } else if total_hours >= 1 {
-        total_hours * 3600
-    } else if total_mins >= 1 {
-        total_mins * 60
-    } else {
-        total_secs
+    // Match duration_short: tenths of a day, whole hours, H:MM, then minutes/seconds.
+    let step = match total_secs {
+        86_400.. => 8_640,
+        36_000.. => 3_600,
+        60.. => 60,
+        _ => 1,
     };
-
-    Duration::from_secs(total_secs.saturating_sub(current_bucket_start) + 1)
+    Duration::from_secs(total_secs % step + 1)
 }
 
 /// Returns true if a reported usage window has reached its reset time.

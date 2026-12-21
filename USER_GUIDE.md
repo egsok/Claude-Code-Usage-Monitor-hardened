@@ -40,6 +40,31 @@ change your selection. This bundled theme is editable without duplication.
 If you delete it after installation, restarting does not add it back; you can
 reimport the [JSON](src/themes/hardened-claude-three-rows.json) if needed.
 
+### Use two columns for three services
+
+In **Settings → Appearance → Active theme**, choose **Hardened Duo**. Enable Claude,
+Codex and Antigravity Gemini. With a weekly Codex limit, no five-hour
+Codex window and no credit balance to display, the layout is:
+
+| Claude | Gemini and Codex |
+| --- | --- |
+| Five-hour | Gemini five-hour |
+| Weekly | Gemini weekly |
+| Fable weekly, when available | Codex weekly (GPT) |
+
+When Codex reports a five-hour limit or credits, it gets its own column.
+The shared column also works without Claude. Additional providers or the
+Antigravity external pool use the regular layout.
+
+The three **ННВ** variants use the same layout with a transparent taskbar
+background. Choose **Крем и цвета** for muted provider colours,
+**Две краски вполголоса** for magenta and violet bars, or
+**Крем с одной меткой** for a single accent. Each theme is editable.
+If you delete one, you can import it again from [the theme files](src/themes).
+
+In the short countdown, `4:07` means four hours and seven minutes until
+reset. The timer updates locally. It does not trigger a provider request.
+
 ### Edit a built-in theme
 
 Built-in themes are read-only. Create an editable copy to make your own design;
