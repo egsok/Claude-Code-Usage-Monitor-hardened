@@ -4,6 +4,14 @@ Notable changes to Claude Code Usage Monitor are documented here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
+## [2.23.8] - 2026-12-22
+
+- Add Icon Grid for all seven providers with service colours, Graphite
+  and Full graphite. Keep the current theme and the Classic v1 default.
+- Show separate Antigravity pools, balances, and stale readings. Use
+  hours and minutes for Icon Grid countdowns under one day.
+- Speed up the layer list in Theme Studio.
+
 ## [2.23.7] - 2026-12-21
 
 - Use stable version numbers so earlier v2 builds can discover this release.

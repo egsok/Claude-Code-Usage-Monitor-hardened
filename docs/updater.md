@@ -2,7 +2,8 @@
 
 ## Getting onto the stable channel
 
-Install 2.23.7 manually if you have an earlier build. Earlier hardened v2 builds
+Install the latest release manually if you use a build older than 2.23.7.
+Earlier hardened v2 builds
 check this fork's GitHub Latest but ignore tags with prerelease suffixes.
 The fork now uses stable vMAJOR.MINOR.PATCH tags independently of upstream.
 The old v2.23.6-hardened.3 tag was never published as a release.
