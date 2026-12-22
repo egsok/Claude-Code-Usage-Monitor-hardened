@@ -27,8 +27,6 @@ fn grid_wakes_for_minutes_above_ten_hours_and_skips_second_ticks() {
         (37_800, 1),
         (86_399, 60),
         (86_400, 1),
-        (90_000, 1),
-        (90_041, 42),
         (95_041, 2),
         (900_000, 36_001),
     ] {

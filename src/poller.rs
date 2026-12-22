@@ -593,10 +593,6 @@ fn time_until_display_change_from_secs(total_secs: u64, grid: bool) -> Duration 
     // duration_grid keeps minutes through 23:59 and hides seconds in the final minute.
     let step = match total_secs {
         864_000.. if grid => 86_400,
-        // The built-in grid shows hours. Older editable copies show tenths of a day.
-        86_400.. if grid => {
-            return Duration::from_secs((total_secs % 3_600).min(total_secs % 8_640) + 1);
-        }
         86_400.. => 8_640,
         36_000.. if !grid => 3_600,
         0..=59 if grid => return Duration::from_secs(total_secs.max(1)),

@@ -6,7 +6,7 @@
     "background": {"type": "colour", "colour": {"color": "#BAB1BEFF"}}
   },
   "text": {
-    "type": "text", "font_family": "Segoe UI", "font_size": "12", "weight": "regular",
+    "type": "text", "font_family": "Segoe UI", "font_size": "12", "weight": "medium",
     "rendering": "clear_type", "contrast": "1", "align": "right"
   },
   "segments": {
@@ -34,27 +34,27 @@
     }
   },
   "dark": {
-    "label": "#9FA7B2FF", "value": "#D9DDE3FF", "timer": "#C4CAD3FF", "track": "#3D3454FF",
-    "claude":   "#C26A4EFF",
-    "fable":    "#B98A55FF",
-    "gemini":   "#5F82C9FF",
-    "external": "#5F82C9FF",
-    "codex":    "#A99E83FF",
-    "opencode": "#5FA76DFF",
-    "cursor":   "#ABAEBAFF",
-    "grok":     "#4B97A3FF",
-    "copilot":  "#9F7AD6FF"
+    "label": "#A99E83FF", "track": "#3D3454FF",
+    "claude":   {"value": "#E0A58EFF", "fill": "#C26A4EFF"},
+    "fable":    {"value": "#DDBE9AFF", "fill": "#B98A55FF"},
+    "gemini":   {"value": "#A9BCE6FF", "fill": "#5F82C9FF"},
+    "external": {"value": "#A9BCE6FF", "fill": "#5F82C9FF"},
+    "codex":    {"value": "#DDD4BDFF", "fill": "#A99E83FF"},
+    "opencode": {"value": "#A9D9B0FF", "fill": "#5FA76DFF"},
+    "cursor":   {"value": "#E0E0E0FF", "fill": "#ABAEBAFF"},
+    "grok":     {"value": "#A0D6DDFF", "fill": "#4B97A3FF"},
+    "copilot":  {"value": "#CFB8F6FF", "fill": "#9F7AD6FF"}
   },
   "light": {
-    "label": "#4F5966FF", "value": "#243040FF", "timer": "#3A4553FF", "track": "#D2CACBFF",
-    "claude":   "#8E422AFF",
-    "fable":    "#784E1AFF",
-    "gemini":   "#1555AEFF",
-    "external": "#1555AEFF",
-    "codex":    "#241A56FF",
-    "opencode": "#216436FF",
-    "cursor":   "#343744FF",
-    "grok":     "#175D6AFF",
-    "copilot":  "#633FA1FF"
+    "label": "#3A2A7AFF", "track": "#D2CACBFF",
+    "claude":   {"value": "#8E422AFF"},
+    "fable":    {"value": "#784E1AFF"},
+    "gemini":   {"value": "#1555AEFF"},
+    "external": {"value": "#1555AEFF"},
+    "codex":    {"value": "#241A56FF"},
+    "opencode": {"value": "#216436FF"},
+    "cursor":   {"value": "#343744FF"},
+    "grok":     {"value": "#175D6AFF"},
+    "copilot":  {"value": "#633FA1FF"}
   }
 }

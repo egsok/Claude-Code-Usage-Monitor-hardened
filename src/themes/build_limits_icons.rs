@@ -54,17 +54,12 @@ pub fn theme(variant: Option<&str>) -> Value {
                     other => other,
                 };
                 let row = format!("{service}-{kind}");
-                let fill = palette
-                    .get("fill")
-                    .unwrap_or_else(|| &palette[if kind == "fable" { "fable" } else { service }]);
-                let value = &palette["value"];
-                let timer = palette.get("timer").unwrap_or(value);
-                let reading = |template: &str, align: &str| {
-                    let mut content = text(template, align, value);
-                    content["font_size"] = json!("13");
-                    content["weight"] = json!("semibold");
-                    content
+                let ink = if variant.is_some() {
+                    palette
+                } else {
+                    &palette[if kind == "fable" { "fable" } else { service }]
                 };
+                let value = &ink["value"];
                 let stale = match kind {
                     "fable" => "claude.stale || claude.model.fable.stale".to_string(),
                     _ if service == "external" => {
@@ -75,11 +70,14 @@ pub fn theme(variant: Option<&str>) -> Value {
                 let render = format!("{condition} && {slot}.visible");
                 let layer = |part: &str, x: f64, width: u32| {
                     // The tilde flags old readings. Keep the service and gauge legible.
-                    let dim = match part {
-                        "segments" => 82,
-                        "mark" if kind != "fable" && service != "external" => 82,
-                        _ if mode == "dark" => 95,
-                        _ => 97,
+                    // Units and missing resets are quieter on dark taskbars only.
+                    // Service colours have no contrast to spare on light ones.
+                    let (dim, full) = match part {
+                        "segments" => (82, 100),
+                        "mark" if kind != "fable" && service != "external" => (82, 100),
+                        "unit" | "unknown" if mode == "dark" => (72, 75),
+                        _ if mode == "dark" => (95, 100),
+                        _ => (97, 100),
                     };
                     let id = match part {
                         "segments" | "value" => format!("{row}-{part}-{mode}"),
@@ -87,7 +85,7 @@ pub fn theme(variant: Option<&str>) -> Value {
                     };
                     json!({
                         "id": id, "name": format!("{row} {part} ({mode})"),
-                        "render": render, "visibility": format!("if({stale}, {dim}, 100)"),
+                        "render": render, "visibility": format!("if({stale}, {dim}, {full})"),
                         "x": format!("{slot}.x + {x}"), "y": format!("{slot}.y"),
                         "width": width.to_string(), "height": "13"
                     })
@@ -133,48 +131,69 @@ pub fn theme(variant: Option<&str>) -> Value {
                         json!(format!("if({provider}.weekly.label == '30d', 10, 12)"));
                 }
                 layers.push(period);
-                let mut bar = layer("segments", 43.0, 27);
+                let mut bar = layer("segments", 43.0, 29);
                 bar["y"] = json!(format!("{slot}.y + 1"));
                 bar["height"] = json!("11");
                 bar["content"] = spec["segments"].clone();
                 bar["content"]["value"] = json!(format!("{key}.display"));
-                bar["content"]["fill"] = json!({"color": fill});
+                bar["content"]["fill"] = json!({"color": ink.get("fill").unwrap_or(value)});
                 bar["content"]["track"] = json!({"color": palette["track"]});
                 layers.push(bar);
                 if kind == "credits" {
                     let mut balance = layer("value", 75.0, 75);
-                    balance["content"] = reading(&format!("${{{key}.balance:0.00}}"), "left");
+                    balance["content"] = text(&format!("${{{key}.balance:0.00}}"), "left", value);
                     layers.push(balance);
                     continue;
                 }
-                let mut badge = layer("value", 72.0, 33);
-                badge["content"] = reading(&format!("{{{key}.display:percent}}"), "right");
-                badge["content"]["font_size"] = json!(format!("if({key}.display >= 99.5, 12, 13)"));
+                // Anchor both numbers to the separator. Shorter times leave
+                // the extra space between columns, outside the reading.
+                let mut badge = layer("value", 75.0, 30);
+                badge["content"] = text(&format!("{{{key}.display:percent}}"), "right", value);
                 layers.push(badge);
+                let mut dot = layer("dot", 105.0, 8);
+                dot["render"] = json!(format!("{render} && !({stale})"));
+                dot["content"] = text("·", "center", value);
+                layers.push(dot);
                 let mut marker = layer("stale", 105.5, 8);
                 marker["render"] = json!(format!("{render} && ({stale})"));
-                marker["content"] = text("~", "center", timer);
+                marker["content"] = text("~", "center", value);
+                // Leave breathing room beside 100% at fractional scales.
                 marker["content"]["font_size"] = json!("10");
                 layers.push(marker);
-                // A missing reset has no timestamp. A known reset that just
-                // elapsed has a timestamp and zero seconds remaining.
-                for (part, comparison, format) in [
-                    ("time", "<", "duration_grid"),
-                    ("days", ">=", "duration_grid_days"),
-                ] {
-                    let mut time = layer(part, 111.0, 36);
-                    // Reserve extra separation only for a stale reading's tilde.
-                    time["x"] = json!(format!("{slot}.x + if({stale}, 114, 111)"));
-                    time["render"] = json!(format!(
-                        "{render} && {key}.reset.unix > 0 && {key}.reset.seconds {comparison} 86400"
-                    ));
-                    time["content"] =
-                        text(&format!("{{{key}.reset.seconds:{format}}}"), "left", timer);
-                    if part == "time" {
-                        time["content"]["font_size"] = json!("13");
-                    }
-                    layers.push(time);
-                }
+                let left = format!("{key}.reset.seconds");
+                let known = format!("{render} && {key}.reset.unix > 0");
+                let mut time = layer("time", 113.0, 31);
+                time["render"] = json!(format!("{known} && {left} > 0 && {left} < 86400"));
+                time["content"] = text(&format!("{{{left}:duration_grid}}"), "left", value);
+                layers.push(time);
+                // Set the unit apart so its stem cannot read as another digit.
+                // Right-align the number to keep that gap whatever its width. Two
+                // pixels survive rounding in both column phases at 125%.
+                let mut days = layer("days", 111.0, 18);
+                days["width"] = json!(format!("if({left} >= 864000, 15, 18)"));
+                days["render"] = json!(format!("{known} && {left} >= 86400"));
+                days["content"] = text(&format!("{{{left}:duration_grid_days}}"), "right", value);
+                let mut unit = layer("unit", 131.0, 14);
+                unit["x"] = json!(format!("{slot}.x + if({left} >= 864000, 128, 131)"));
+                unit["render"] = days["render"].clone();
+                unit["content"] = text("{i18n.day_suffix}", "left", value);
+                layers.push(days);
+                layers.push(unit);
+                // A known reset that has passed keeps its timestamp. A missing
+                // one has none. Wider than the timer for translations of "now";
+                // the only one that still cannot fit falls back to English.
+                let mut elapsed = layer("now", 113.0, 41);
+                elapsed["render"] = json!(format!("{known} && {left} <= 0"));
+                elapsed["content"] = text(
+                    "{if(i18n.now == 'maintenant', 'now', i18n.now)}",
+                    "left",
+                    value,
+                );
+                layers.push(elapsed);
+                let mut unknown = layer("unknown", 113.0, 31);
+                unknown["render"] = json!(format!("{render} && {key}.reset.unix <= 0"));
+                unknown["content"] = text("--", "left", value);
+                layers.push(unknown);
             }
         }
     }

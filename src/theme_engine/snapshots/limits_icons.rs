@@ -151,7 +151,7 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
                 assert_eq!(layer.height, 11.0);
                 let col = (layer.x / 150.0) as usize;
                 assert_eq!(layer.x, 43.0 + 150.0 * col as f64);
-                assert_eq!(layer.width, 27.0);
+                assert_eq!(layer.width, 29.0);
                 assert!(layer.y >= bottoms[col] && layer.y + layer.height <= 46.0);
                 bottoms[col] = layer.y + layer.height;
                 let row = layer.source.id.split_once("-segments-").unwrap().0;
@@ -193,9 +193,11 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
             }
             if case == "month" {
                 assert_eq!(label("period-codex-weekly"), "30d");
+                assert_eq!(label("unknown-codex-weekly"), "--");
+                assert_eq!(label("dot-codex-weekly"), "·");
                 assert!(!layers.iter().any(|l| l.source.id.starts_with("time-")
                     || l.source.id.starts_with("days-")
-                    || l.source.id.starts_with("dot-")));
+                    || l.source.id.starts_with("now-")));
             }
             if case == "balance" {
                 assert_eq!(label("codex-credits-value"), "$24.10");
@@ -382,8 +384,9 @@ fn check_seven_services(theme: ThemeDocument, prefix: &str) {
         for (id, expected) in [
             ("time-claude-session", "4:07"),
             ("time-gemini-session", "0:45"),
-            ("days-gemini-weekly", "4d18h"),
-            ("days-copilot-weekly", "28d"),
+            ("days-gemini-weekly", "4.7"),
+            ("unit-gemini-weekly", "d"),
+            ("days-copilot-weekly", "28"),
             ("period-opencode-session", "5h"),
             ("period-opencode-weekly", "30d"),
             ("period-cursor-session", "Auto"),
@@ -574,10 +577,10 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
             assert!(warnings.is_empty(), "{warnings:?}");
             let ctx = DataContext::from_usage_with_runtime(Some(&usage), &canvas, runtime);
             for (id, expected, x) in [
-                ("claude-fable-value", "100%", 72.),
+                ("claude-fable-value", "100%", 75.),
                 ("stale-claude-fable", "~", 105.5),
-                ("time-claude-fable", "23:59", 114.),
-                ("time-codex-weekly", "10:10", 261.),
+                ("time-claude-fable", "23:59", 113.),
+                ("time-codex-weekly", "10:10", 263.),
             ] {
                 let item = layers.iter().find(|l| l.source.id.starts_with(id)).unwrap();
                 let SceneContent::Text { template, .. } = &item.source.content else {
@@ -590,9 +593,9 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                 .iter()
                 .any(|l| l.source.id.starts_with("dot-claude-fable")));
             for (id, x, y, dim) in [
-                ("claude-session", 72., 1., stale),
-                ("claude-fable", 72., 31., true),
-                ("codex-weekly", 222., 31., false),
+                ("claude-session", 75., 1., stale),
+                ("claude-fable", 75., 31., true),
+                ("codex-weekly", 225., 31., false),
             ] {
                 let layer = layers
                     .iter()
@@ -667,8 +670,7 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
     }
 }
 
-#[test]
-fn grid_distinguishes_elapsed_resets_hours_and_days() {
+fn example_readings() -> (std::time::SystemTime, AppUsageData) {
     let (now, mut data) = compact_readings();
     let mut claude = data.get(ProviderId::Claude).unwrap().clone();
     claude.session.percentage = 43.;
@@ -690,92 +692,247 @@ fn grid_distinguishes_elapsed_resets_hours_and_days() {
     codex.weekly.percentage = 67.;
     codex.weekly.resets_at = later(108);
     data.insert(ProviderId::Codex, codex);
-    let theme = icons();
-    let runtime = ThemeRuntime::new(true, true, true);
-    for dark in [true, false] {
-        FIXED_RENDER.set(Some((now, dark)));
-        let root = &theme.surfaces[0];
-        let canvas = Canvas {
-            width: 304,
-            height: 46,
-            ..Default::default()
-        };
-        let (layers, warnings) =
-            resolve_objects_for(root, &canvas, &root.children, Some(&data), runtime);
-        assert!(warnings.is_empty());
-        let ctx = DataContext::from_usage_with_runtime(Some(&data), &canvas, runtime);
-        let mut timer_ink = None;
-        for (prefix, expected) in [
-            ("time-claude-session", "now"),
+    (now, data)
+}
+
+#[test]
+fn grid_distinguishes_elapsed_resets_hours_and_days() {
+    let (now, data) = example_readings();
+    check_reset_states(
+        "after",
+        now,
+        &data,
+        &[
+            ("now-claude-session", "now"),
+            ("days-claude-weekly", "2.8"),
+            ("unit-claude-weekly", "d"),
             ("time-gemini-session", "4:54"),
-            ("days-gemini-weekly", "6d12h"),
-            ("days-codex-weekly", "4d12h"),
-            ("claude-weekly-value", "58%"),
-        ] {
-            let layer = layers
-                .iter()
-                .find(|l| l.source.id.starts_with(prefix))
-                .unwrap();
-            let SceneContent::Text {
-                template,
-                color,
-                weight,
-                ..
-            } = &layer.source.content
-            else {
-                panic!()
+            ("days-gemini-weekly", "6.5"),
+            ("days-codex-weekly", "4.5"),
+        ],
+    );
+}
+
+#[test]
+fn grid_separates_missing_from_elapsed_resets_even_when_stale() {
+    let (now, mut data) = example_readings();
+    let after = |seconds| Some(now + Duration::from_secs(seconds));
+    let mut claude = data.get(ProviderId::Claude).unwrap().clone();
+    claude.stale = true;
+    claude.weekly.resets_at = None;
+    claude.limits[0].usage.percentage = 100.;
+    claude.limits[0].usage.resets_at = after(86_399);
+    data.insert(ProviderId::Claude, claude);
+    let mut gemini = data.get(ProviderId::Antigravity).unwrap().clone();
+    gemini.session.resets_at = None;
+    gemini.weekly.resets_at = after(384_480);
+    data.insert(ProviderId::Antigravity, gemini);
+    let mut codex = data.get(ProviderId::Codex).unwrap().clone();
+    codex.weekly_label = Some("30d".into());
+    codex.weekly.resets_at = after(28 * 86_400 + 30);
+    data.insert(ProviderId::Codex, codex);
+    check_reset_states(
+        "states",
+        now,
+        &data,
+        &[
+            ("now-claude-session", "now"),
+            ("stale-claude-session", "~"),
+            ("unknown-claude-weekly", "--"),
+            ("stale-claude-weekly", "~"),
+            ("time-claude-fable", "23:59"),
+            ("unknown-gemini-session", "--"),
+            ("dot-gemini-session", "·"),
+            ("days-gemini-weekly", "4.4"),
+            ("days-codex-weekly", "28"),
+        ],
+    );
+}
+
+/// Every row must show exactly one reset state, in the same ink as its
+/// percentage. Saves each palette, mode and scale for visual comparison.
+fn check_reset_states(
+    name: &str,
+    now: std::time::SystemTime,
+    data: &AppUsageData,
+    expected: &[(&str, &str)],
+) {
+    let runtime = ThemeRuntime::new(true, true, true);
+    let canvas = Canvas {
+        width: 304,
+        height: 46,
+        ..Default::default()
+    };
+    for (prefix, palette) in [
+        ("", IconGridPalette::ServiceColors),
+        ("graphite-", IconGridPalette::Graphite),
+        ("mono-", IconGridPalette::FullGraphite),
+    ] {
+        let mut theme = icons();
+        theme.apply_icon_grid_palette(palette);
+        let root = &theme.surfaces[0];
+        for dark in [true, false] {
+            FIXED_RENDER.set(Some((now, dark)));
+            let (layers, warnings) =
+                resolve_objects_for(root, &canvas, &root.children, Some(data), runtime);
+            assert!(warnings.is_empty(), "{warnings:?}");
+            let ctx = DataContext::from_usage_with_runtime(Some(data), &canvas, runtime);
+            let shown = |id: &str| layers.iter().any(|l| l.source.id.starts_with(id));
+            let content = |id: &str| {
+                let layer = layers.iter().find(|l| l.source.id.starts_with(id));
+                &layer.unwrap().source.content
             };
-            assert_eq!(format_template(template, &ctx), expected);
-            if prefix.ends_with("-value") {
-                assert_eq!(*weight, FontWeight::Semibold);
-                assert_ne!(timer_ink, Some(&color.color));
-            } else {
-                assert_eq!(*weight, FontWeight::Regular);
-                assert_eq!(*timer_ink.get_or_insert(&color.color), &color.color);
+            let ink = |id: &str| {
+                let SceneContent::Text { color, .. } = content(id) else {
+                    panic!("{id}")
+                };
+                color.color.clone()
+            };
+            for &(id, value) in expected {
+                let SceneContent::Text { template, .. } = content(id) else {
+                    panic!("{id}")
+                };
+                assert_eq!(format_template(template, &ctx), value, "{id}");
             }
+            for row in [
+                "claude-session",
+                "claude-weekly",
+                "claude-fable",
+                "gemini-session",
+                "gemini-weekly",
+                "codex-weekly",
+            ] {
+                let id = |part: &str| format!("{part}-{row}-");
+                let states: Vec<_> = ["time", "days", "now", "unknown"]
+                    .into_iter()
+                    .filter(|&part| shown(&id(part)))
+                    .collect();
+                assert_eq!(states.len(), 1, "{row}: {states:?}");
+                assert_eq!(shown(&id("unit")), states[0] == "days", "{row}");
+                assert_ne!(shown(&id("dot")), shown(&id("stale")), "{row}");
+                let value = ink(&format!("{row}-value-"));
+                assert_eq!(ink(&id(states[0])), value, "{row}");
+                if states[0] == "days" {
+                    assert_eq!(ink(&id("unit")), value, "{row}");
+                }
+            }
+            for scale in [1., 1.25, 1.5, 2.] {
+                let image = render_theme_surface_with_runtime_at_scale(
+                    &theme,
+                    0,
+                    Some(data),
+                    runtime,
+                    scale,
+                );
+                assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+                save_preview(&image, dark, &format!("{name}-{prefix}{dark}-{scale}"));
+            }
+            FIXED_RENDER.set(None);
         }
-        assert!(!layers.iter().any(|l| l.source.id.starts_with("dot-")));
-        for scale in [1., 1.25, 1.5, 2.] {
-            let image =
-                render_theme_surface_with_runtime_at_scale(&theme, 0, Some(&data), runtime, scale);
-            assert!(image.warnings.is_empty(), "{:?}", image.warnings);
-            save_preview(&image, dark, &format!("soft-{dark}-{scale}"));
-        }
-        FIXED_RENDER.set(None);
     }
+}
+
+#[test]
+fn day_unit_keeps_a_steady_gap_after_the_number() {
+    let (now, mut data) = example_readings();
+    let runtime = ThemeRuntime::new(true, true, true);
+    let theme = icons();
+    FIXED_RENDER.set(Some((now, true)));
+    for (shown, seconds) in [("6.5", 561_630), ("4.4", 384_480), ("28", 2_419_230)] {
+        let mut claude = data.get(ProviderId::Claude).unwrap().clone();
+        claude.weekly.resets_at = Some(now + Duration::from_secs(seconds));
+        data.insert(ProviderId::Claude, claude);
+        let mut gemini = data.get(ProviderId::Antigravity).unwrap().clone();
+        gemini.weekly.resets_at = Some(now + Duration::from_secs(seconds));
+        data.insert(ProviderId::Antigravity, gemini);
+        // At 125% odd and even columns round to different pixels.
+        for (row, column, scale) in [1., 1.25, 1.5, 2.]
+            .into_iter()
+            .flat_map(|scale| [("claude", 0., scale), ("gemini", 150., scale)])
+        {
+            // Rasterize one part at a time to find the columns it inks.
+            let ink = |part: &str| {
+                let mut only = theme.clone();
+                only.surfaces[0]
+                    .children
+                    .retain(|l| l.id == format!("{part}-{row}-weekly-dark"));
+                let image = render_theme_surface_with_runtime_at_scale(
+                    &only,
+                    0,
+                    Some(&data),
+                    runtime,
+                    scale,
+                );
+                let width = image.width as usize;
+                let columns: Vec<_> = (0..width)
+                    .filter(|x| {
+                        image
+                            .pixels
+                            .iter()
+                            .skip(*x)
+                            .step_by(width)
+                            .any(|p| *p >> 24 > 32u32)
+                    })
+                    .collect();
+                (columns[0], columns[columns.len() - 1])
+            };
+            let (dot, number, unit) = (ink("dot"), ink("days"), ink("unit"));
+            let before = (number.0 as f64 - dot.1 as f64 - 1.) / scale;
+            let gap = (unit.0 as f64 - number.1 as f64 - 1.) / scale;
+            // Visible with --nocapture. Gaps are in logical pixels.
+            println!("{row} {shown} at {scale}x: {before:.2} before, {gap:.2} to unit");
+            assert!(before >= 1., "{row} {shown} touches the dot at {scale}x");
+            assert!(
+                (1.0..=4.0).contains(&gap),
+                "{row} {shown} unit gap is {gap:.2} at {scale}x"
+            );
+            // The next column's icon starts at 157.
+            assert!((unit.1 as f64 + 1.) / scale - column <= 154.);
+        }
+    }
+    FIXED_RENDER.set(None);
 }
 
 #[test]
 fn grid_timers_fit_all_languages_and_scales() {
     let (now, mut data) = compact_readings();
-    let mut claude = data.get(ProviderId::Claude).unwrap().clone();
-    claude.session.resets_at = Some(now);
-    claude.weekly.resets_at = Some(now + Duration::from_secs(9 * 86400 + 23 * 3600));
-    claude.limits[0].usage.resets_at = Some(now + Duration::from_secs(86399));
-    data.insert(ProviderId::Claude, claude);
-    FIXED_RENDER.set(Some((now, true)));
     let mut theme = icons();
     theme.surfaces[0].children.retain(|layer| {
-        layer.id.starts_with("time-claude-") || layer.id.starts_with("days-claude-")
+        ["time", "days", "unit", "now"]
+            .iter()
+            .any(|part| layer.id.starts_with(&format!("{part}-claude-")))
     });
     let mut wide = theme.clone();
     for layer in &mut wide.surfaces[0].children {
-        layer.width.0.push_str(" + 36");
+        if layer.id.starts_with("days-") {
+            layer.x.0.push_str(" - 12");
+            layer.width.0.push_str(" + 12");
+        } else {
+            layer.width.0.push_str(" + 36");
+        }
     }
-    for language in LanguageId::ALL {
-        let runtime = ThemeRuntime::new(true, true, true).with_language(language);
-        for scale in [1., 1.25, 1.5, 2.] {
-            let render = |doc| {
-                render_theme_surface_with_runtime_at_scale(doc, 0, Some(&data), runtime, scale)
-            };
-            let normal = render(&theme);
-            let reference = render(&wide);
-            assert!(normal.warnings.is_empty() && reference.warnings.is_empty());
-            assert!(
-                normal.pixels == reference.pixels,
-                "timer clipped for {} at {scale}x",
-                language.code()
-            );
+    FIXED_RENDER.set(Some((now, true)));
+    for weekly in [9 * 86_400 + 23 * 3600, 28 * 86_400] {
+        let mut claude = data.get(ProviderId::Claude).unwrap().clone();
+        claude.session.resets_at = Some(now);
+        claude.weekly.resets_at = Some(now + Duration::from_secs(weekly));
+        claude.limits[0].usage.resets_at = Some(now + Duration::from_secs(86_399));
+        data.insert(ProviderId::Claude, claude);
+        for language in LanguageId::ALL {
+            let runtime = ThemeRuntime::new(true, true, true).with_language(language);
+            for scale in [1., 1.25, 1.5, 2.] {
+                let render = |doc| {
+                    render_theme_surface_with_runtime_at_scale(doc, 0, Some(&data), runtime, scale)
+                };
+                let normal = render(&theme);
+                let reference = render(&wide);
+                assert!(normal.warnings.is_empty() && reference.warnings.is_empty());
+                assert!(
+                    normal.pixels == reference.pixels,
+                    "timer clipped for {} at {scale}x",
+                    language.code()
+                );
+            }
         }
     }
     FIXED_RENDER.set(None);

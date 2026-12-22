@@ -492,11 +492,12 @@ fn templates_apply_numeric_character_formats() {
 fn grid_countdown_only_uses_the_colon_for_hours_and_minutes() {
     let context = DataContext::default();
     for (seconds, expected) in [
-        (86_400., "1d"),
-        (89_999., "1d"),
-        (90_000., "1d1h"),
-        (863_999., "9d23h"),
-        (867_600., "10d"),
+        (86_400.0, "1.0"),
+        (172_799.0, "1.9"),
+        (410_400.0, "4.7"),
+        (863_999.0, "9.9"),
+        (864_000.0, "10"),
+        (2_419_200.0, "28"),
     ] {
         assert_eq!(
             format_value(seconds, "duration_grid_days", &context),
@@ -504,7 +505,6 @@ fn grid_countdown_only_uses_the_colon_for_hours_and_minutes() {
         );
     }
     for (seconds, expected) in [
-        (0., "now"),
         (0.9, "0:00"),
         (59.9, "0:00"),
         (60.0, "0:01"),
