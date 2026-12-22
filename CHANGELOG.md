@@ -8,6 +8,8 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
 - Start new profiles with Icon Grid and keep existing theme choices.
 - Place the palette below the active theme. Link to settings from an empty grid.
+- Use neutral readings in Icon Grid. Distinguish hours (`4:54`) from days
+  (`6d12h`) and show `now` when a known reset time has passed.
 - Increase light taskbar contrast and keep stale readings legible.
 - Triple the distance covered by each wheel notch in settings.
 - Check the stable release tag via GitHub's Latest redirect when the

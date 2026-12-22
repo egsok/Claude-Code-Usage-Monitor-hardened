@@ -80,13 +80,17 @@ to open settings and check which providers are enabled.
 Each column holds up to three rows. A dollar
 sign marks a separate balance row. Dim rows with a tilde show the last known readings.
 Below one day, the countdown always shows hours and minutes. For example,
-`0:45` means 45 minutes and `0:00` means less than a minute. At reset the
-timer disappears. Longer countdowns show days, rounded down to tenths below
-ten days and whole days thereafter. Studio templates can use `duration_grid`.
+`0:45` means 45 minutes and `0:00` means less than a minute. At a known
+reset time the timer reads `now` until the service reports a new deadline.
+An empty space means no deadline was reported. Longer countdowns show
+days and whole hours (`6d12h`), then whole days from ten days onward.
+Studio copies using `duration_grid` retain decimal days. The built-in
+grid uses `duration_grid_days` for periods of at least a day.
 
 With Icon Grid active, find **Palette · Icon Grid** just below **Active theme**
 in **Settings → Appearance**. **Service colors**
-is the default. **Graphite** uses neutral text and bars while keeping the service
+is the default. Icons and bars use service colours. Readings use neutral
+tones with the percentage in semibold. **Graphite** uses neutral text and bars while keeping the service
 icons in colour. **Full graphite** uses grey tones throughout, including
 the icons. All three palettes follow the light or dark Windows taskbar.
 The choice persists across restarts and theme changes. Duplicating Icon Grid

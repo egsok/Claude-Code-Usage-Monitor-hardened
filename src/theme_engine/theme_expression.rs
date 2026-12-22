@@ -618,7 +618,29 @@ pub(super) fn format_value(value: f64, format: &str, context: &DataContext) -> S
     if let Some(value) = format_timestamp(value, format, context) {
         return value;
     }
+    if format.eq_ignore_ascii_case("duration_grid_days") {
+        let hours = value.max(0.0) as u64 / 3600;
+        let days = hours / 24;
+        let day = localized(context, "i18n.day_suffix", "d");
+        let hour = localized(context, "i18n.hour_suffix", "h");
+        // The grid has room for two narrow unit symbols. Use compact
+        // alternatives for full-width or multi-letter units.
+        let (day, hour) = if (day == "д" && hour == "ч") || (day.len() == 1 && hour.len() == 1) {
+            (day, hour)
+        } else {
+            ("d", "h")
+        };
+        if days >= 10 || hours % 24 == 0 {
+            return format!("{days}{day}");
+        }
+        return format!("{days}{day}{}{hour}", hours % 24);
+    }
     if format.eq_ignore_ascii_case("duration_grid") {
+        if value <= 0.0 {
+            // Long translations such as "maintenant" cannot fit the timer slot.
+            let now = localized(context, "i18n.now", "now");
+            return if now.chars().count() <= 4 { now } else { "now" }.to_owned();
+        }
         let seconds = value.max(0.0) as u64;
         let day = localized(context, "i18n.day_suffix", "d");
         return match seconds {

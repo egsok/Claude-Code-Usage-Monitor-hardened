@@ -151,7 +151,7 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
                 assert_eq!(layer.height, 11.0);
                 let col = (layer.x / 150.0) as usize;
                 assert_eq!(layer.x, 43.0 + 150.0 * col as f64);
-                assert_eq!(layer.width, 29.0);
+                assert_eq!(layer.width, 27.0);
                 assert!(layer.y >= bottoms[col] && layer.y + layer.height <= 46.0);
                 bottoms[col] = layer.y + layer.height;
                 let row = layer.source.id.split_once("-segments-").unwrap().0;
@@ -382,7 +382,7 @@ fn check_seven_services(theme: ThemeDocument, prefix: &str) {
         for (id, expected) in [
             ("time-claude-session", "4:07"),
             ("time-gemini-session", "0:45"),
-            ("days-gemini-weekly", "4.7d"),
+            ("days-gemini-weekly", "4d18h"),
             ("days-copilot-weekly", "28d"),
             ("period-opencode-session", "5h"),
             ("period-opencode-weekly", "30d"),
@@ -480,6 +480,7 @@ fn long_periods_leave_visible_space_before_the_gauge() {
 
 #[test]
 fn text_keeps_contrast_even_with_stale_readings() {
+    check_text_contrast(&icons(), "-dark", 32.0);
     // Include the darker light-grey background observed on a translucent taskbar.
     check_text_contrast(&icons(), "-light", 243.0);
     check_text_contrast(&icons(), "-light", 215.0);
@@ -573,10 +574,10 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
             assert!(warnings.is_empty(), "{warnings:?}");
             let ctx = DataContext::from_usage_with_runtime(Some(&usage), &canvas, runtime);
             for (id, expected, x) in [
-                ("claude-fable-value", "100%", 75.),
+                ("claude-fable-value", "100%", 72.),
                 ("stale-claude-fable", "~", 105.5),
-                ("time-claude-fable", "23:59", 113.),
-                ("time-codex-weekly", "10:10", 263.),
+                ("time-claude-fable", "23:59", 114.),
+                ("time-codex-weekly", "10:10", 261.),
             ] {
                 let item = layers.iter().find(|l| l.source.id.starts_with(id)).unwrap();
                 let SceneContent::Text { template, .. } = &item.source.content else {
@@ -589,9 +590,9 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                 .iter()
                 .any(|l| l.source.id.starts_with("dot-claude-fable")));
             for (id, x, y, dim) in [
-                ("claude-session", 75., 1., stale),
-                ("claude-fable", 75., 31., true),
-                ("codex-weekly", 225., 31., false),
+                ("claude-session", 72., 1., stale),
+                ("claude-fable", 72., 31., true),
+                ("codex-weekly", 222., 31., false),
             ] {
                 let layer = layers
                     .iter()
@@ -664,6 +665,120 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
             FIXED_RENDER.set(None);
         }
     }
+}
+
+#[test]
+fn grid_distinguishes_elapsed_resets_hours_and_days() {
+    let (now, mut data) = compact_readings();
+    let mut claude = data.get(ProviderId::Claude).unwrap().clone();
+    claude.session.percentage = 43.;
+    claude.session.resets_at = Some(now - Duration::from_secs(60));
+    claude.weekly.percentage = 58.;
+    claude.limits[0].usage.percentage = 27.;
+    claude.limits[0].stale = false;
+    let later = |hours: u64| Some(now + Duration::from_secs(hours * 3600 + 30));
+    claude.weekly.resets_at = later(68);
+    claude.limits[0].usage.resets_at = later(68);
+    data.insert(ProviderId::Claude, claude);
+    let mut gemini = data.get(ProviderId::Antigravity).unwrap().clone();
+    gemini.session.percentage = 0.;
+    gemini.session.resets_at = Some(now + Duration::from_secs(4 * 3600 + 54 * 60));
+    gemini.weekly.percentage = 1.;
+    gemini.weekly.resets_at = later(156);
+    data.insert(ProviderId::Antigravity, gemini);
+    let mut codex = data.get(ProviderId::Codex).unwrap().clone();
+    codex.weekly.percentage = 67.;
+    codex.weekly.resets_at = later(108);
+    data.insert(ProviderId::Codex, codex);
+    let theme = icons();
+    let runtime = ThemeRuntime::new(true, true, true);
+    for dark in [true, false] {
+        FIXED_RENDER.set(Some((now, dark)));
+        let root = &theme.surfaces[0];
+        let canvas = Canvas {
+            width: 304,
+            height: 46,
+            ..Default::default()
+        };
+        let (layers, warnings) =
+            resolve_objects_for(root, &canvas, &root.children, Some(&data), runtime);
+        assert!(warnings.is_empty());
+        let ctx = DataContext::from_usage_with_runtime(Some(&data), &canvas, runtime);
+        let mut timer_ink = None;
+        for (prefix, expected) in [
+            ("time-claude-session", "now"),
+            ("time-gemini-session", "4:54"),
+            ("days-gemini-weekly", "6d12h"),
+            ("days-codex-weekly", "4d12h"),
+            ("claude-weekly-value", "58%"),
+        ] {
+            let layer = layers
+                .iter()
+                .find(|l| l.source.id.starts_with(prefix))
+                .unwrap();
+            let SceneContent::Text {
+                template,
+                color,
+                weight,
+                ..
+            } = &layer.source.content
+            else {
+                panic!()
+            };
+            assert_eq!(format_template(template, &ctx), expected);
+            if prefix.ends_with("-value") {
+                assert_eq!(*weight, FontWeight::Semibold);
+                assert_ne!(timer_ink, Some(&color.color));
+            } else {
+                assert_eq!(*weight, FontWeight::Regular);
+                assert_eq!(*timer_ink.get_or_insert(&color.color), &color.color);
+            }
+        }
+        assert!(!layers.iter().any(|l| l.source.id.starts_with("dot-")));
+        for scale in [1., 1.25, 1.5, 2.] {
+            let image =
+                render_theme_surface_with_runtime_at_scale(&theme, 0, Some(&data), runtime, scale);
+            assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+            save_preview(&image, dark, &format!("soft-{dark}-{scale}"));
+        }
+        FIXED_RENDER.set(None);
+    }
+}
+
+#[test]
+fn grid_timers_fit_all_languages_and_scales() {
+    let (now, mut data) = compact_readings();
+    let mut claude = data.get(ProviderId::Claude).unwrap().clone();
+    claude.session.resets_at = Some(now);
+    claude.weekly.resets_at = Some(now + Duration::from_secs(9 * 86400 + 23 * 3600));
+    claude.limits[0].usage.resets_at = Some(now + Duration::from_secs(86399));
+    data.insert(ProviderId::Claude, claude);
+    FIXED_RENDER.set(Some((now, true)));
+    let mut theme = icons();
+    theme.surfaces[0].children.retain(|layer| {
+        layer.id.starts_with("time-claude-") || layer.id.starts_with("days-claude-")
+    });
+    let mut wide = theme.clone();
+    for layer in &mut wide.surfaces[0].children {
+        layer.width.0.push_str(" + 36");
+    }
+    for language in LanguageId::ALL {
+        let runtime = ThemeRuntime::new(true, true, true).with_language(language);
+        for scale in [1., 1.25, 1.5, 2.] {
+            let render = |doc| {
+                render_theme_surface_with_runtime_at_scale(doc, 0, Some(&data), runtime, scale)
+            };
+            let normal = render(&theme);
+            let reference = render(&wide);
+            assert!(normal.warnings.is_empty() && reference.warnings.is_empty());
+            assert!(
+                normal.pixels == reference.pixels,
+                "timer clipped for {} at {scale}x",
+                language.code()
+            );
+        }
+    }
+    FIXED_RENDER.set(None);
 }
 
 fn save_preview(image: &RenderedTheme, dark: bool, name: &str) {
