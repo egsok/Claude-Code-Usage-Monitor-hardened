@@ -717,6 +717,44 @@ mod monitor_reconnection {
 }
 
 #[test]
+fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
+    // Fail before Studio initializes its library if test isolation ever regresses.
+    let dir = app_settings::app_data_directory();
+    assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+    assert!(dir
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("ccum-test-"));
+    let settings = dir.join("settings.json");
+    assert_eq!(app_settings::settings_path(), settings);
+    assert!(!settings.exists());
+    let context = egui::Context::default();
+    let fresh = StudioApp::new_with_context(&context, 0, Page::Studio);
+    assert_eq!(fresh.theme.id, theme_engine::CLASSIC_THEME_ID);
+    app_settings::write_json_atomic(&settings, &serde_json::json!({"poll_interval_ms":900000}))
+        .unwrap();
+    let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
+    assert_eq!(app.theme.id, theme_engine::CLASSIC_THEME_ID);
+    let icons = app
+        .available_themes()
+        .iter()
+        .find(|item| item.name == "Лимиты · Значки")
+        .unwrap()
+        .path
+        .clone();
+    let original = std::fs::read(&icons).unwrap();
+    app.activate_theme(icons.clone());
+    assert!(app.theme_is_read_only());
+    assert_eq!(app.theme.id, theme_engine::LIMITS_ICONS_THEME_ID);
+    app.duplicate_theme("Custom icons".into());
+    assert!(!app.theme_is_read_only());
+    let reopened = StudioApp::new_with_context(&context, 0, Page::Studio);
+    assert_eq!(reopened.theme.name, "Custom icons");
+    assert_eq!(std::fs::read(icons).unwrap(), original);
+}
+
+#[test]
 fn bundled_compact_is_selectable_on_fresh_profile_and_preserves_existing_choice() {
     let context = egui::Context::default();
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);

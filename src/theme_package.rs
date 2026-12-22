@@ -68,12 +68,16 @@ pub fn export_package(
     for relative_path in &asset_paths {
         let file_name = managed_asset_name(relative_path)?;
         let source = theme_engine::assets_directory().join(file_name);
-        let bytes = std::fs::read(&source).map_err(|error| {
-            format!(
-                "Theme asset '{}' could not be read: {error}",
-                source.display()
-            )
-        })?;
+        let bytes = if let Some(icon) = theme_engine::builtin_icon(relative_path) {
+            icon.to_vec()
+        } else {
+            std::fs::read(&source).map_err(|error| {
+                format!(
+                    "Theme asset '{}' could not be read: {error}",
+                    source.display()
+                )
+            })?
+        };
         if bytes.len() as u64 > MAX_ENTRY_BYTES {
             return Err(format!(
                 "Theme asset '{}' exceeds the 64 MB package limit",
@@ -160,6 +164,9 @@ fn import_decoded(mut package: DecodedPackage) -> Result<ImportedTheme, String> 
 
     let mut imported_assets = 0;
     for (relative_path, bytes) in package.assets {
+        if theme_engine::builtin_icon(&relative_path) == Some(bytes.as_slice()) {
+            continue;
+        }
         let file_name = managed_asset_name(&relative_path)?;
         let imported = theme_engine::import_asset_bytes(file_name, &bytes)?;
         if imported.relative_path != relative_path {
@@ -270,7 +277,8 @@ fn validate_context_menu(menu: &ContextMenuDocument) -> Result<(), String> {
 
 fn persist_theme(mut theme: ThemeDocument) -> Result<(ThemeDocument, PathBuf), String> {
     if theme.is_builtin() {
-        let path = theme_engine::ensure_starter_theme()?;
+        let path =
+            theme_engine::ensure_starter_theme()?.with_file_name(format!("{}.json", theme.id));
         let existing = theme_engine::load_theme(&path)?;
         if !themes_match(&existing, &theme) {
             return Err("An imported package cannot replace a built-in theme".into());
@@ -372,6 +380,42 @@ mod tests {
     use std::io::Cursor;
 
     use super::*;
+
+    #[test]
+    fn limits_icons_export_includes_both_sets_without_installing_minecraft() {
+        let dir = crate::app_settings::app_data_directory();
+        assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+        assert!(dir
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("ccum-test-"));
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("copy.zip");
+        let mut theme: ThemeDocument =
+            serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/limits-icons.json")))
+                .unwrap();
+        theme.id = "my-icons".into();
+        assert_eq!(
+            export_package(&path, &theme, &context_menu::classic_context_menu()).unwrap(),
+            6
+        );
+        let decoded = decode_package(File::open(&path).unwrap()).unwrap();
+        for asset in theme_asset_paths(&theme) {
+            assert_eq!(
+                decoded.assets[&asset],
+                theme_engine::builtin_icon(&asset).unwrap()
+            );
+        }
+        let imported = import_decoded(decoded).unwrap();
+        assert_eq!(imported.imported_assets, 0);
+        for path in theme_asset_paths(&imported.theme) {
+            assert!(theme_engine::builtin_icon(&path).is_some());
+        }
+        theme.id = theme_engine::LIMITS_ICONS_THEME_ID.into();
+        export_package(&path, &theme, &context_menu::classic_context_menu()).unwrap();
+        assert_eq!(import_path(&path).unwrap().theme.id, theme.id);
+    }
 
     #[test]
     fn exported_package_round_trips_with_deflate() {

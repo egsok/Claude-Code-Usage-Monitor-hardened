@@ -65,6 +65,16 @@ If you delete one, you can import it again from [the theme files](src/themes).
 In the short countdown, `4:07` means four hours and seven minutes until
 reset. The timer updates locally. It does not trigger a provider request.
 
+### Лимиты · Значки (Limits · Icons)
+
+Choose **Лимиты · Значки** in **Settings → Appearance → Active theme** for a
+compact widget with Claude (including Fable), Gemini, the Antigravity external
+pool (**Ext**) and Codex. The widget omits Copilot, Cursor, Grok and OpenCode.
+Classic v1 remains the default. Each column holds up to three rows. A dollar
+sign marks a separate balance row. Dim rows show the last known readings.
+The colours follow the Windows taskbar. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)
+are bundled with the application.
+
 ### Edit a built-in theme
 
 Built-in themes are read-only. Create an editable copy to make your own design;

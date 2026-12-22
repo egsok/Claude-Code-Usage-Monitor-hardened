@@ -8,6 +8,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use winresource::{VersionInfo, WindowsResource};
 
+#[path = "src/themes/build_limits_icons.rs"]
+mod build_limits_icons;
+#[path = "src/theme_engine/icon_rows.rs"]
+mod icon_rows;
+
 fn main() {
     build_locales();
     build_themes();
@@ -40,6 +45,12 @@ fn main() {
 
 fn build_themes() {
     let output_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR was not set"));
+    let icons = build_limits_icons::theme();
+    write_if_changed(
+        &output_dir.join("limits-icons.json"),
+        &serde_json::to_vec(&icons).unwrap(),
+    )
+    .expect("Failed to write Limits Icons theme");
     for name in [
         "classic-usage-widget.json",
         "compact-fluent-quad.json",

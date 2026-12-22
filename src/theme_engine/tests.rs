@@ -2291,10 +2291,11 @@ fn starter_tray_icons_follow_enabled_providers() {
 
 #[test]
 fn built_in_themes_are_valid_and_cannot_be_saved_as_editable_themes() {
-    assert_eq!(BUILTIN_THEME_SOURCES.len(), 3);
+    assert_eq!(BUILTIN_THEME_SOURCES.len(), 4);
     assert_eq!(BUILTIN_THEME_SOURCES[0].0, CLASSIC_THEME_ID);
     assert_eq!(BUILTIN_THEME_SOURCES[1].0, COMPACT_FLUENT_QUAD_THEME_ID);
     assert_eq!(BUILTIN_THEME_SOURCES[2].0, CLASSIC_VERTICAL_THEME_ID);
+    assert_eq!(BUILTIN_THEME_SOURCES[3].0, LIMITS_ICONS_THEME_ID);
     assert!(REMOVED_BUILTIN_THEME_IDS
         .iter()
         .all(|id| !is_builtin_theme_id(id)));
@@ -3381,6 +3382,16 @@ fn codex_balance_uses_the_free_row_without_displacing_weekly_usage() {
                         };
                         let balance = top("credits").unwrap();
                         assert_eq!(top("session").is_some(), session, "{id}");
+                        if id == LIMITS_ICONS_THEME_ID {
+                            assert_eq!(top("weekly").is_some(), weekly);
+                            if let Some(y) = top("weekly") {
+                                assert!(y + 13.0 <= balance);
+                            }
+                            if let Some(y) = top("session") {
+                                assert!(y + 13.0 <= top("weekly").unwrap_or(balance));
+                            }
+                            continue;
+                        }
                         assert_eq!(top("weekly").is_some(), weekly && !session, "{id}");
                         if let Some(y) = top("weekly") {
                             assert!(balance + 13.0 <= y, "{id}");

@@ -373,6 +373,11 @@ mod tests {
                         continue;
                     }
                     assert_eq!((before.width, before.height), (after.width, after.height));
+                    if theme.id == LIMITS_ICONS_THEME_ID && index == 0 {
+                        assert_ne!(before.pixels, after.pixels);
+                        assert!(before.warnings.is_empty() && after.warnings.is_empty());
+                        continue;
+                    }
                     assert_eq!(
                         before.pixels, after.pixels,
                         "{} surface {index}",

@@ -22,6 +22,7 @@ pub const THEME_SCHEMA_VERSION: u32 = 1;
 pub const CLASSIC_THEME_ID: &str = "classic-usage-widget";
 pub const COMPACT_FLUENT_QUAD_THEME_ID: &str = "compact-fluent-quad";
 pub const CLASSIC_VERTICAL_THEME_ID: &str = "classic-vertical";
+pub const LIMITS_ICONS_THEME_ID: &str = "limits-icons";
 pub const MINECRAFT_THEME_ID: &str = "theme-minecraft";
 pub const HARDENED_COMPACT_THEME_ID: &str = "hardened-claude-three-rows";
 
@@ -37,6 +38,10 @@ const BUILTIN_THEME_SOURCES: &[(&str, &str)] = &[
     (
         CLASSIC_VERTICAL_THEME_ID,
         include_str!(concat!(env!("OUT_DIR"), "/classic-vertical.json")),
+    ),
+    (
+        LIMITS_ICONS_THEME_ID,
+        include_str!(concat!(env!("OUT_DIR"), "/limits-icons.json")),
     ),
 ];
 
@@ -1679,6 +1684,7 @@ impl DataContext {
             context.insert_provider("antigravity.external", None, false, runtime.countdown);
             context.insert_provider("active", None, false, runtime.countdown);
         }
+        context.insert_icon_layout(runtime);
         context
     }
 
@@ -2948,6 +2954,8 @@ pub use theme_rendering::*;
 mod theme_expression;
 pub use theme_expression::*;
 
+mod icon_layout;
+mod icon_rows;
 mod theme_datetime;
 mod theme_limits;
 use theme_datetime::*;

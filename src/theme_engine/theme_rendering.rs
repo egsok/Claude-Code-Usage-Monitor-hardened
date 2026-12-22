@@ -934,20 +934,16 @@ pub(super) fn render_object_background(
             );
             clip_to_rounded_rectangle(pixels, width, height, radius);
         }
-        LayerBackground::Image { path, fit } => {
-            let path = resolve_asset_path(path);
-            match load_image_cached(&path) {
-                Ok(image) => {
-                    render_image(pixels, width, height, &image, *fit);
-                    clip_to_rounded_rectangle(pixels, width, height, radius);
-                }
-                Err(error) => warnings.push(format!(
-                    "{}: unable to load {} ({error})",
-                    object.source.name,
-                    path.display()
-                )),
+        LayerBackground::Image { path, fit } => match load_image_cached(path) {
+            Ok(image) => {
+                render_image(pixels, width, height, &image, *fit);
+                clip_to_rounded_rectangle(pixels, width, height, radius);
             }
-        }
+            Err(error) => warnings.push(format!(
+                "{}: unable to load {} ({error})",
+                object.source.name, path
+            )),
+        },
     }
 }
 
@@ -1094,28 +1090,38 @@ pub(super) fn resolve_asset_path(path: &str) -> PathBuf {
 }
 
 pub(super) fn load_image_cached(
-    path: &Path,
+    source: &str,
 ) -> Result<Arc<image::DynamicImage>, image::ImageError> {
     type ImageCache = HashMap<PathBuf, (Option<std::time::SystemTime>, Arc<image::DynamicImage>)>;
     static CACHE: OnceLock<Mutex<ImageCache>> = OnceLock::new();
-    let modified = std::fs::metadata(path)
-        .ok()
-        .and_then(|metadata| metadata.modified().ok());
+    let embedded = builtin_icon(source);
+    let (path, modified) = if embedded.is_some() {
+        (PathBuf::from(source), None)
+    } else {
+        let path = resolve_asset_path(source);
+        let modified = std::fs::metadata(&path)
+            .ok()
+            .and_then(|metadata| metadata.modified().ok());
+        (path, modified)
+    };
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some((cached_modified, image)) = cache
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .get(path)
+        .get(&path)
     {
         if *cached_modified == modified {
             return Ok(image.clone());
         }
     }
-    let image = Arc::new(image::open(path)?);
+    let image = Arc::new(match embedded {
+        Some(bytes) => image::load_from_memory(bytes)?,
+        None => image::open(&path)?,
+    });
     cache
         .lock()
         .unwrap_or_else(|error| error.into_inner())
-        .insert(path.to_path_buf(), (modified, image.clone()));
+        .insert(path, (modified, image.clone()));
     Ok(image)
 }
 

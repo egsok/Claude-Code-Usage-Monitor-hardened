@@ -1,0 +1,280 @@
+use super::*;
+use crate::models::CreditsSection;
+
+fn icons() -> ThemeDocument {
+    let mut theme: ThemeDocument =
+        serde_json::from_str(include_str!(concat!(env!("OUT_DIR"), "/limits-icons.json"))).unwrap();
+    theme.prepare_runtime();
+    theme
+}
+
+fn credits() -> CreditsSection {
+    CreditsSection {
+        percentage: 25.0,
+        remaining: 24.1,
+        total: 40.83,
+    }
+}
+
+#[test]
+fn packs_complete_services_into_three_rows_and_keeps_overflow() {
+    let (now, base) = compact_readings();
+    let theme = icons();
+    let claude = ProviderId::Claude;
+    let codex = ProviderId::Codex;
+    let gemini = ProviderId::Antigravity;
+    for (case, enabled, expected) in [
+        ("solo", (true, false, false), "cw"),
+        ("fable", (true, false, false), "cwf"),
+        ("pair", (true, true, false), "cw7"),
+        ("three", (true, true, true), "cw gh7"),
+        ("full", (true, true, true), "cwf gh7"),
+        ("two-each", (true, true, true), "cw gh 57"),
+        ("balance", (false, true, false), "57$"),
+        ("month", (false, true, false), "7"),
+        ("overflow", (true, true, false), "cwf b7"),
+        ("external", (false, false, true), "ghe"),
+        ("external-only", (false, false, true), "e"),
+    ] {
+        let mut usage = base.clone();
+        let mut c = base.get(claude).unwrap().clone();
+        let mut q = base.get(codex).unwrap().clone();
+        let mut ag = base.get(gemini).unwrap().clone();
+        if !matches!(case, "fable" | "full" | "overflow") {
+            c.limits.clear();
+        }
+        if matches!(case, "two-each" | "balance") {
+            q.session = c.session.clone();
+        }
+        if case == "balance" {
+            q.credits = Some(credits());
+        }
+        if case == "overflow" {
+            c.credits = Some(credits());
+        }
+        if case == "month" {
+            q.weekly_label = Some("30d".into());
+            q.weekly.resets_at = None;
+        }
+        ag.external_pool = Some(Box::new(UsageData {
+            weekly: UsageSection {
+                available: true,
+                percentage: 33.0,
+                resets_at: None,
+            },
+            ..Default::default()
+        }));
+        usage.insert(claude, c);
+        usage.insert(codex, q);
+        usage.insert(gemini, ag);
+        let runtime = ThemeRuntime::new(enabled.0, enabled.1, enabled.2).with_antigravity_pools(
+            case != "external-only",
+            case.starts_with("external"),
+            1.0,
+        );
+        for dark in [true, false] {
+            FIXED_RENDER.set(Some((now, dark)));
+            let runtime = runtime.with_countdown(!dark);
+            let (width, height) = resolve_surface_size(&theme, 0, Some(&usage), runtime);
+            assert_eq!(
+                (width, height),
+                (4 + 150 * expected.split_whitespace().count() as u32, 46),
+                "{case}"
+            );
+            let canvas = Canvas {
+                width,
+                height,
+                ..Default::default()
+            };
+            let root = &theme.surfaces[0];
+            let (layers, warnings) =
+                resolve_objects_for(root, &canvas, &root.children, Some(&usage), runtime);
+            assert!(warnings.is_empty(), "{case}: {warnings:?}");
+            let context = DataContext::from_usage_with_runtime(Some(&usage), &canvas, runtime);
+            let find = |prefix: &str| {
+                layers
+                    .iter()
+                    .find(|l| l.source.id.starts_with(prefix))
+                    .unwrap_or_else(|| panic!("{case}: missing {prefix}"))
+            };
+            let label = |prefix: &str| {
+                let SceneContent::Text { template, .. } = &find(prefix).source.content else {
+                    panic!()
+                };
+                format_template(template, &context)
+            };
+            let mut columns = vec![String::new(); (width / 150) as usize];
+            let mut bottoms = vec![0.0; columns.len()];
+            for layer in &layers {
+                let SceneContent::Progress { segments, .. } = &layer.source.content else {
+                    continue;
+                };
+                assert_eq!(*segments, 5);
+                let col = (layer.x / 150.0) as usize;
+                assert_eq!(layer.x, 44.0 + 150.0 * col as f64);
+                assert!(layer.y >= bottoms[col] && layer.y + layer.height <= 46.0);
+                bottoms[col] = layer.y + layer.height;
+                let row = layer.source.id.split_once("-segments-").unwrap().0;
+                columns[col].push(match row {
+                    "claude-session" => 'c',
+                    "claude-weekly" => 'w',
+                    "claude-fable" => 'f',
+                    "claude-credits" => 'b',
+                    "gemini-session" => 'g',
+                    "gemini-weekly" => 'h',
+                    "external-weekly" => 'e',
+                    "codex-session" => '5',
+                    "codex-weekly" => '7',
+                    "codex-credits" => '$',
+                    _ => panic!("{row}"),
+                });
+            }
+            assert_eq!(columns.join(" "), expected, "{case}");
+            if std::env::var_os("LIMITS_ICON_SNAPSHOTS").is_some() {
+                let image = render_theme_surface_with_runtime_at_scale(
+                    &theme,
+                    0,
+                    Some(&usage),
+                    runtime,
+                    1.5,
+                );
+                assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+                save_preview(&image, dark, &format!("{case}-{dark}"));
+            }
+            if case == "month" {
+                assert_eq!(label("period-codex-weekly"), "30d");
+                assert!(!layers
+                    .iter()
+                    .any(|l| l.source.id.starts_with("time-") || l.source.id.starts_with("dot-")));
+            }
+            if case == "balance" {
+                assert_eq!(label("codex-credits-value"), "$24.10");
+            }
+            if case.starts_with("external") {
+                assert_eq!(label("mark-external-weekly"), "Ext");
+                assert_eq!(
+                    label("external-weekly-value"),
+                    if dark { "33%" } else { "67%" }
+                );
+            }
+            FIXED_RENDER.set(None);
+        }
+    }
+}
+
+#[test]
+fn light_text_keeps_contrast_even_with_stale_readings() {
+    // WCAG relative luminance after compositing on the light mockup (#F3F3F3).
+    fn linear(channel: f64) -> f64 {
+        let c = channel / 255.0;
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    }
+    let (_, mut data) = compact_readings();
+    for provider in [
+        ProviderId::Claude,
+        ProviderId::Codex,
+        ProviderId::Antigravity,
+    ] {
+        let mut usage = data.get(provider).unwrap().clone();
+        usage.stale = true;
+        data.insert(provider, usage);
+    }
+    let context = DataContext::from_usage_with_runtime(
+        Some(&data),
+        &Canvas::default(),
+        ThemeRuntime::new(true, true, true),
+    );
+    for layer in &icons().surfaces[0].children {
+        if !layer.id.ends_with("-light") {
+            continue;
+        }
+        let SceneContent::Text { color, .. } = &layer.content else {
+            continue;
+        };
+        let ink = parse_color(&color.color).unwrap();
+        let alpha = evaluate(&layer.visibility.0, &context).unwrap() / 100.0;
+        let mix = |v: u8| linear((f64::from(v) * alpha + 243.0 * (1.0 - alpha)).round());
+        let luminance = 0.2126 * mix(ink.r) + 0.7152 * mix(ink.g) + 0.0722 * mix(ink.b);
+        assert!(
+            (linear(243.0) + 0.05) / (luminance + 0.05) >= 4.5,
+            "{}",
+            layer.id
+        );
+    }
+}
+
+#[test]
+fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
+    let (now, mut usage) = compact_readings();
+    let theme = icons();
+    let runtime = ThemeRuntime::new(true, true, true);
+    let canvas = Canvas {
+        width: 304,
+        height: 46,
+        ..Default::default()
+    };
+    let root = &theme.surfaces[0];
+    for stale in [false, true] {
+        let mut c = usage.get(ProviderId::Claude).unwrap().clone();
+        c.stale = stale;
+        usage.insert(ProviderId::Claude, c);
+        for dark in [true, false] {
+            FIXED_RENDER.set(Some((now, dark)));
+            let (layers, warnings) =
+                resolve_objects_for(root, &canvas, &root.children, Some(&usage), runtime);
+            assert!(warnings.is_empty(), "{warnings:?}");
+            for (id, x, y, dim) in [
+                ("claude-session", 79., 1., stale),
+                ("claude-fable", 79., 31., true),
+                ("codex-weekly", 229., 31., false),
+            ] {
+                let layer = layers
+                    .iter()
+                    .find(|l| l.source.id.starts_with(&format!("{id}-value-")))
+                    .unwrap();
+                assert_eq!((layer.x, layer.y), (x, y));
+                assert_eq!(layer.opacity < 1., dim);
+            }
+            for scale in [1.0, 1.25, 1.5, 2.0] {
+                let image = render_theme_surface_with_runtime_at_scale(
+                    &theme,
+                    0,
+                    Some(&usage),
+                    runtime,
+                    scale,
+                );
+                assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+                assert_eq!(
+                    (image.width, image.height),
+                    (
+                        (304.0 * scale).round() as u32,
+                        (46.0 * scale).round() as u32
+                    )
+                );
+                save_preview(&image, dark, &format!("{dark}-{stale}-{scale}"));
+            }
+            FIXED_RENDER.set(None);
+        }
+    }
+}
+
+fn save_preview(image: &RenderedTheme, dark: bool, name: &str) {
+    if let Some(dir) = std::env::var_os("LIMITS_ICON_SNAPSHOTS") {
+        let preview = image::RgbImage::from_fn(image.width, image.height, |x, y| {
+            let p = image.pixels[(y * image.width + x) as usize];
+            let bg = (255 - (p >> 24)) * if dark { 32 } else { 243 } / 255;
+            image::Rgb([
+                ((p >> 16 & 255) + bg) as u8,
+                ((p >> 8 & 255) + bg) as u8,
+                ((p & 255) + bg) as u8,
+            ])
+        });
+        preview
+            .save(PathBuf::from(dir).join(format!("icons-{name}.png")))
+            .unwrap();
+    }
+}

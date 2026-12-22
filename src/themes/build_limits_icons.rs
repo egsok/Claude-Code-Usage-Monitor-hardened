@@ -1,0 +1,135 @@
+use crate::icon_rows::GROUPS;
+use serde_json::{json, Value};
+
+// Expand once to ordinary editable Studio layers. Inherit Classic's placement,
+// mouse actions and tray roots without duplicating the tray definitions.
+pub fn theme() -> Value {
+    let spec: Value = serde_json::from_str(include_str!("limits-icons.template.json")).unwrap();
+    let mut theme: Value = serde_json::from_str(include_str!("classic-usage-widget.json")).unwrap();
+    theme["id"] = json!("limits-icons");
+    theme["name"] = spec["name"].clone();
+    let root = &mut theme["surfaces"][0];
+    root["name"] = spec["description"].clone();
+    root["width"] = json!("4 + max(1, grid.columns) * 150");
+    let mut layers = vec![spec["divider"].clone()];
+    for (mode, condition) in [("dark", "system.dark"), ("light", "!system.dark")] {
+        let palette = &spec[mode];
+        let text = |template: &str, align: &str, color: &Value| {
+            let mut content = spec["text"].clone();
+            content["template"] = json!(template);
+            content["align"] = json!(align);
+            content["color"] = json!({"color": color});
+            content
+        };
+        layers.push(json!({
+            "id": format!("empty-{mode}"), "name": "No readings",
+            "render": format!("{condition} && !grid.columns"),
+            "x": "9", "y": "16", "width": "136", "height": "13",
+            "content": text("--", "center", &palette["label"])
+        }));
+        for &(provider, windows) in GROUPS {
+            let service = provider.rsplit('.').next().unwrap();
+            for &window in windows {
+                let key = format!("{provider}.{window}");
+                let slot = format!("grid.{key}");
+                let kind = match window {
+                    "model.fable" => "fable",
+                    "five_hour" => "session",
+                    other => other,
+                };
+                let row = format!("{service}-{kind}");
+                let ink = &palette[if kind == "fable" { "fable" } else { service }];
+                let value = &ink["value"];
+                let stale = match kind {
+                    "fable" => "claude.stale || claude.model.fable.stale".to_string(),
+                    _ if service == "external" => {
+                        "antigravity.stale || antigravity.external.stale".into()
+                    }
+                    _ => format!("{provider}.stale"),
+                };
+                let render = format!("{condition} && {slot}.visible");
+                let layer = |part: &str, x: u32, width: u32| {
+                    // Keep small type legible on the light taskbar. Dim the
+                    // gauge and artwork more strongly than the text.
+                    let dim = match part {
+                        "segments" => 55,
+                        "mark" if kind != "fable" && service != "external" => 55,
+                        _ if mode == "dark" => 84,
+                        _ => 97,
+                    };
+                    let id = match part {
+                        "segments" | "value" => format!("{row}-{part}-{mode}"),
+                        _ => format!("{part}-{row}-{mode}"),
+                    };
+                    json!({
+                        "id": id, "name": format!("{row} {part} ({mode})"),
+                        "render": render, "visibility": format!("if({stale}, {dim}, 100)"),
+                        "x": format!("{slot}.x + {x}"), "y": format!("{slot}.y"),
+                        "width": width.to_string(), "height": "13"
+                    })
+                };
+                let mut icon = layer("mark", 9, 13);
+                if kind == "fable" {
+                    icon["content"] = text("F", "center", &palette["label"]);
+                } else if service == "external" {
+                    icon["width"] = json!("17");
+                    icon["content"] = text("Ext", "left", &palette["label"]);
+                    icon["content"]["font_size"] = json!("10");
+                } else {
+                    icon["background"] = json!({"type": "image", "fit": "contain",
+                        "path": format!("assets/limits-icons-{service}-{mode}.png")});
+                }
+                layers.push(icon);
+                let label = match kind {
+                    "credits" => "$".to_string(),
+                    "fable" => "{i18n.weekly_window}".into(),
+                    _ => format!("{{{provider}.{kind}.label}}"),
+                };
+                let mut period = if service == "external" {
+                    layer("period", 26, 17)
+                } else {
+                    layer("period", 22, 21)
+                };
+                period["content"] = text(&label, "center", &palette["label"]);
+                if service == "external" {
+                    period["content"]["font_size"] = json!("10");
+                } else if kind == "weekly" {
+                    period["content"]["font_size"] =
+                        json!(format!("if({provider}.weekly.label == '30d', 10, 12)"));
+                }
+                layers.push(period);
+                let mut bar = layer("segments", 44, 31);
+                bar["content"] = spec["segments"].clone();
+                bar["content"]["value"] = json!(format!("{key}.display"));
+                bar["content"]["fill"] = json!({"color": ink.get("fill").unwrap_or(value)});
+                bar["content"]["track"] = json!({"color": palette["track"]});
+                layers.push(bar);
+                if kind == "credits" {
+                    let mut balance = layer("value", 79, 72);
+                    balance["content"] = text(&format!("${{{key}.balance:0.00}}"), "left", value);
+                    layers.push(balance);
+                    continue;
+                }
+                let mut badge = layer("value", 79, 30);
+                badge["width"] = json!(format!("if({stale}, 39, 30)"));
+                badge["content"] = text(&format!("{{{key}.display:usage_badge}}"), "right", value);
+                layers.push(badge);
+                let timer = format!("{render} && {key}.reset.seconds > 0");
+                let mut dot = layer("dot", 109, 10);
+                dot["render"] = json!(format!("{timer} && !({stale})"));
+                dot["content"] = text("·", "center", value);
+                layers.push(dot);
+                let mut time = layer("time", 119, 32);
+                time["render"] = json!(timer);
+                time["content"] = text(
+                    &format!("{{{key}.reset.seconds:duration_short}}"),
+                    "left",
+                    value,
+                );
+                layers.push(time);
+            }
+        }
+    }
+    root["children"] = Value::Array(layers);
+    theme
+}

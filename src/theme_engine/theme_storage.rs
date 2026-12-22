@@ -18,6 +18,32 @@ pub fn assets_directory() -> PathBuf {
     themes_directory().join("assets")
 }
 
+// Lobe Icons (MIT), see src/themes/assets/Lobe-Icons-LICENSE.txt. Embedded
+// images are available even before the editable asset library is installed.
+pub(crate) fn builtin_icon(path: &str) -> Option<&'static [u8]> {
+    match path {
+        "assets/limits-icons-claude-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-claude-dark.png"
+        )),
+        "assets/limits-icons-claude-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-claude-light.png"
+        )),
+        "assets/limits-icons-gemini-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-gemini-dark.png"
+        )),
+        "assets/limits-icons-gemini-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-gemini-light.png"
+        )),
+        "assets/limits-icons-codex-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-codex-dark.png"
+        )),
+        "assets/limits-icons-codex-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-codex-light.png"
+        )),
+        _ => None,
+    }
+}
+
 pub(super) fn supported_asset_extension(path: &Path) -> Option<String> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     matches!(extension.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp").then_some(extension)
@@ -92,6 +118,11 @@ pub fn import_asset_bytes(file_name: &str, source_bytes: &[u8]) -> Result<Manage
             format!("{source_stem}-{suffix}.{extension}")
         };
         let target = directory.join(&file_name);
+        // Managed files can be deleted; never alias a built-in reference.
+        if builtin_icon(&managed_asset_relative_path(&file_name)).is_some() {
+            suffix += 1;
+            continue;
+        }
         if !target.exists() {
             break (file_name, target);
         }

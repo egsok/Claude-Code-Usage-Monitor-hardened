@@ -3,6 +3,8 @@ use super::*;
 use crate::models::{UsageData, UsageLimit, UsageSection};
 use std::time::UNIX_EPOCH;
 
+mod limits_icons;
+
 fn compact_readings() -> (std::time::SystemTime, AppUsageData) {
     let now = UNIX_EPOCH + Duration::from_secs(1_800_000_000);
     let window = |percentage, minutes: u64| UsageSection {
