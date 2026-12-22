@@ -10,7 +10,7 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
 - Place the palette below the active theme. Link to settings from an empty grid.
 - Show days in Icon Grid in the same colour as the percentage and set the
   unit apart (`6.5 d`). Show `now` once a reset time has passed and `--`
-  when the service gave none.
+  when the service gave none. Draw readings slightly heavier.
 - Increase light taskbar contrast and keep stale readings legible.
 - Triple the distance covered by each wheel notch in settings.
 - Check the stable release tag via GitHub's Latest redirect when the

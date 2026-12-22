@@ -60,6 +60,15 @@ pub fn theme(variant: Option<&str>) -> Value {
                     &palette[if kind == "fable" { "fable" } else { service }]
                 };
                 let value = &ink["value"];
+                // Segoe UI has no medium face, so Windows draws "medium" as regular.
+                // Use the real semibold with softened edges, between the two.
+                let reading = |template: &str, align: &str| {
+                    let mut content = text(template, align, value);
+                    content["font_family"] = json!("Segoe UI Semibold");
+                    content["weight"] = json!("semibold");
+                    content["contrast"] = json!("1.35");
+                    content
+                };
                 let stale = match kind {
                     "fable" => "claude.stale || claude.model.fable.stale".to_string(),
                     _ if service == "external" => {
@@ -70,12 +79,12 @@ pub fn theme(variant: Option<&str>) -> Value {
                 let render = format!("{condition} && {slot}.visible");
                 let layer = |part: &str, x: f64, width: u32| {
                     // The tilde flags old readings. Keep the service and gauge legible.
-                    // Units and missing resets are quieter on dark taskbars only.
-                    // Service colours have no contrast to spare on light ones.
+                    // Missing resets are quieter on dark taskbars only. Service
+                    // colours have no contrast to spare on light ones.
                     let (dim, full) = match part {
                         "segments" => (82, 100),
                         "mark" if kind != "fable" && service != "external" => (82, 100),
-                        "unit" | "unknown" if mode == "dark" => (72, 75),
+                        "unknown" if mode == "dark" => (72, 75),
                         _ if mode == "dark" => (95, 100),
                         _ => (97, 100),
                     };
@@ -141,18 +150,18 @@ pub fn theme(variant: Option<&str>) -> Value {
                 layers.push(bar);
                 if kind == "credits" {
                     let mut balance = layer("value", 75.0, 75);
-                    balance["content"] = text(&format!("${{{key}.balance:0.00}}"), "left", value);
+                    balance["content"] = reading(&format!("${{{key}.balance:0.00}}"), "left");
                     layers.push(balance);
                     continue;
                 }
                 // Anchor both numbers to the separator. Shorter times leave
                 // the extra space between columns, outside the reading.
                 let mut badge = layer("value", 75.0, 30);
-                badge["content"] = text(&format!("{{{key}.display:percent}}"), "right", value);
+                badge["content"] = reading(&format!("{{{key}.display:percent}}"), "right");
                 layers.push(badge);
                 let mut dot = layer("dot", 105.0, 8);
                 dot["render"] = json!(format!("{render} && !({stale})"));
-                dot["content"] = text("·", "center", value);
+                dot["content"] = reading("·", "center");
                 layers.push(dot);
                 let mut marker = layer("stale", 105.5, 8);
                 marker["render"] = json!(format!("{render} && ({stale})"));
@@ -162,9 +171,9 @@ pub fn theme(variant: Option<&str>) -> Value {
                 layers.push(marker);
                 let left = format!("{key}.reset.seconds");
                 let known = format!("{render} && {key}.reset.unix > 0");
-                let mut time = layer("time", 113.0, 31);
+                let mut time = layer("time", 113.0, 34);
                 time["render"] = json!(format!("{known} && {left} > 0 && {left} < 86400"));
-                time["content"] = text(&format!("{{{left}:duration_grid}}"), "left", value);
+                time["content"] = reading(&format!("{{{left}:duration_grid}}"), "left");
                 layers.push(time);
                 // Set the unit apart so its stem cannot read as another digit.
                 // Right-align the number to keep that gap whatever its width. Two
@@ -172,11 +181,11 @@ pub fn theme(variant: Option<&str>) -> Value {
                 let mut days = layer("days", 111.0, 18);
                 days["width"] = json!(format!("if({left} >= 864000, 15, 18)"));
                 days["render"] = json!(format!("{known} && {left} >= 86400"));
-                days["content"] = text(&format!("{{{left}:duration_grid_days}}"), "right", value);
+                days["content"] = reading(&format!("{{{left}:duration_grid_days}}"), "right");
                 let mut unit = layer("unit", 131.0, 14);
                 unit["x"] = json!(format!("{slot}.x + if({left} >= 864000, 128, 131)"));
                 unit["render"] = days["render"].clone();
-                unit["content"] = text("{i18n.day_suffix}", "left", value);
+                unit["content"] = reading("{i18n.day_suffix}", "left");
                 layers.push(days);
                 layers.push(unit);
                 // A known reset that has passed keeps its timestamp. A missing
@@ -184,15 +193,12 @@ pub fn theme(variant: Option<&str>) -> Value {
                 // the only one that still cannot fit falls back to English.
                 let mut elapsed = layer("now", 113.0, 41);
                 elapsed["render"] = json!(format!("{known} && {left} <= 0"));
-                elapsed["content"] = text(
-                    "{if(i18n.now == 'maintenant', 'now', i18n.now)}",
-                    "left",
-                    value,
-                );
+                let now = "{if(i18n.now == 'maintenant', 'now', i18n.now)}";
+                elapsed["content"] = reading(now, "left");
                 layers.push(elapsed);
                 let mut unknown = layer("unknown", 113.0, 31);
                 unknown["render"] = json!(format!("{render} && {key}.reset.unix <= 0"));
-                unknown["content"] = text("--", "left", value);
+                unknown["content"] = reading("--", "left");
                 layers.push(unknown);
             }
         }

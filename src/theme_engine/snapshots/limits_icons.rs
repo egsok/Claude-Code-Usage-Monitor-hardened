@@ -749,8 +749,8 @@ fn grid_separates_missing_from_elapsed_resets_even_when_stale() {
     );
 }
 
-/// Every row must show exactly one reset state, in the same ink as its
-/// percentage. Saves each palette, mode and scale for visual comparison.
+/// Every row must show exactly one reset state, in the same ink and weight as
+/// its percentage. Saves each palette, mode and scale for visual comparison.
 fn check_reset_states(
     name: &str,
     now: std::time::SystemTime,
@@ -783,10 +783,14 @@ fn check_reset_states(
                 &layer.unwrap().source.content
             };
             let ink = |id: &str| {
-                let SceneContent::Text { color, .. } = content(id) else {
+                let SceneContent::Text { color, weight, .. } = content(id) else {
                     panic!("{id}")
                 };
-                color.color.clone()
+                (color.color.clone(), *weight)
+            };
+            let opacity = |id: &str| {
+                let layer = layers.iter().find(|l| l.source.id.starts_with(id));
+                layer.unwrap().opacity
             };
             for &(id, value) in expected {
                 let SceneContent::Text { template, .. } = content(id) else {
@@ -811,9 +815,11 @@ fn check_reset_states(
                 assert_eq!(shown(&id("unit")), states[0] == "days", "{row}");
                 assert_ne!(shown(&id("dot")), shown(&id("stale")), "{row}");
                 let value = ink(&format!("{row}-value-"));
+                assert_eq!(value.1, FontWeight::Semibold, "{row}");
                 assert_eq!(ink(&id(states[0])), value, "{row}");
                 if states[0] == "days" {
                     assert_eq!(ink(&id("unit")), value, "{row}");
+                    assert_eq!(opacity(&id("unit")), opacity(&id("days")), "{row}");
                 }
             }
             for scale in [1., 1.25, 1.5, 2.] {
