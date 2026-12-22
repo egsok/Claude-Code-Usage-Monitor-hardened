@@ -113,10 +113,21 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
                 assert_eq!(*segments, 5);
                 assert_eq!(layer.height, 11.0);
                 let col = (layer.x / 150.0) as usize;
-                assert_eq!(layer.x, 44.0 + 150.0 * col as f64);
+                assert_eq!(layer.x, 43.0 + 150.0 * col as f64);
+                assert_eq!(layer.width, 29.0);
                 assert!(layer.y >= bottoms[col] && layer.y + layer.height <= 46.0);
                 bottoms[col] = layer.y + layer.height;
                 let row = layer.source.id.split_once("-segments-").unwrap().0;
+                let mark = find(&format!("mark-{row}-"));
+                let period = find(&format!("period-{row}-"));
+                let origin = 150.0 * col as f64;
+                assert_eq!(
+                    mark.x - origin,
+                    if row == "claude-fable" { 11. } else { 7. }
+                );
+                if !row.starts_with("external-") {
+                    assert_eq!(period.x - origin, 24.);
+                }
                 columns[col].push(match row {
                     "claude-session" => 'c',
                     "claude-weekly" => 'w',
@@ -393,6 +404,44 @@ fn check_seven_services(theme: ThemeDocument, prefix: &str) {
 }
 
 #[test]
+fn long_periods_leave_visible_space_before_the_gauge() {
+    let (now, data) = all_readings();
+    let runtime = ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL));
+    // Isolate the labels so a progress bar cannot hide an overflowing glyph.
+    let mut labels = icons();
+    labels.surfaces[0]
+        .children
+        .retain(|layer| layer.id.starts_with("period-"));
+    let mut wide = labels.clone();
+    for layer in &mut wide.surfaces[0].children {
+        layer.width.0.push_str(" + 10");
+    }
+    for dark in [true, false] {
+        FIXED_RENDER.set(Some((now, dark)));
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let render = |theme| {
+                render_theme_surface_with_runtime_at_scale(theme, 0, Some(&data), runtime, scale)
+            };
+            let image = render(&labels);
+            assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+            assert!(
+                image.pixels == render(&wide).pixels,
+                "period clipped at {scale}x"
+            );
+            for col in 0..5 {
+                let gauge = ((150 * col + 43) as f64 * scale).round() as usize;
+                let mut rows = image.pixels.chunks_exact(image.width as usize);
+                assert!(
+                    rows.all(|row| row[gauge - 1] == 0),
+                    "no gap before gauge in column {col} at {scale}x"
+                );
+            }
+        }
+        FIXED_RENDER.set(None);
+    }
+}
+
+#[test]
 fn text_keeps_contrast_even_with_stale_readings() {
     // Standard light mockup, plus graphite on light grey and dark taskbars.
     check_text_contrast(&icons(), "-light", 243.0);
@@ -458,11 +507,12 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
     let mut c = usage.get(ProviderId::Claude).unwrap().clone();
     c.limits[0].usage.resets_at = Some(now + Duration::from_secs(86_399));
     usage.insert(ProviderId::Claude, c);
-    // A truncated GDI label still has the correct template value. Give the
-    // reference timer extra space on its left, keeping the right edge fixed.
+    // Widen away from the fixed separator to expose any GDI clipping.
     let mut wide = theme.clone();
     for layer in &mut wide.surfaces[0].children {
         if layer.id.starts_with("time-claude-fable-") {
+            layer.width.0.push_str(" + 12");
+        } else if layer.id.starts_with("claude-fable-value-") {
             layer.x.0.push_str(" - 12");
             layer.width.0.push_str(" + 12");
         }
@@ -485,10 +535,10 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
             assert!(warnings.is_empty(), "{warnings:?}");
             let ctx = DataContext::from_usage_with_runtime(Some(&usage), &canvas, runtime);
             for (id, expected, x) in [
-                ("claude-fable-value", "100%", 79.),
-                ("stale-claude-fable", "~", 111.),
-                ("time-claude-fable", "23:59", 119.),
-                ("time-codex-weekly", "10:10", 269.),
+                ("claude-fable-value", "100%", 75.),
+                ("stale-claude-fable", "~", 105.5),
+                ("time-claude-fable", "23:59", 113.),
+                ("time-codex-weekly", "10:10", 263.),
             ] {
                 let item = layers.iter().find(|l| l.source.id.starts_with(id)).unwrap();
                 let SceneContent::Text { template, .. } = &item.source.content else {
@@ -501,9 +551,9 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                 .iter()
                 .any(|l| l.source.id.starts_with("dot-claude-fable")));
             for (id, x, y, dim) in [
-                ("claude-session", 79., 1., stale),
-                ("claude-fable", 79., 31., true),
-                ("codex-weekly", 229., 31., false),
+                ("claude-session", 75., 1., stale),
+                ("claude-fable", 75., 31., true),
+                ("codex-weekly", 225., 31., false),
             ] {
                 let layer = layers
                     .iter()
@@ -530,6 +580,22 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                 );
                 save_preview(&image, dark, &format!("{prefix}{dark}-{stale}-{scale}"));
                 if dark && !stale {
+                    // The tilde must stay distinct from both numbers at 125%,
+                    // where rounding either way can close a one-pixel gap.
+                    let px = |x: f64| (x * scale).round() as usize;
+                    let occupied = |x: usize| {
+                        (px(31.)..px(44.))
+                            .any(|y| image.pixels[y * image.width as usize + x] >> 24 > 32u32)
+                    };
+                    let center = px(109.5);
+                    assert!(
+                        (px(104.)..center).any(|x| !occupied(x)),
+                        "100% touches ~ at {scale}x"
+                    );
+                    assert!(
+                        (center..px(114.)).any(|x| !occupied(x)),
+                        "~ touches time at {scale}x"
+                    );
                     let reference = render_theme_surface_with_runtime_at_scale(
                         &wide,
                         0,
@@ -540,7 +606,7 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                     assert!(reference.warnings.is_empty());
                     assert!(
                         image.pixels == reference.pixels,
-                        "23:59 truncated at {scale}x"
+                        "100% or 23:59 clipped or misaligned at {scale}x"
                     );
                 }
             }

@@ -62,7 +62,7 @@ pub fn theme(variant: Option<&str>) -> Value {
                     _ => format!("{provider}.stale"),
                 };
                 let render = format!("{condition} && {slot}.visible");
-                let layer = |part: &str, x: u32, width: u32| {
+                let layer = |part: &str, x: f64, width: u32| {
                     // Keep small type legible on the light taskbar. Dim the
                     // gauge and artwork more strongly than the text.
                     let dim = match part {
@@ -82,7 +82,8 @@ pub fn theme(variant: Option<&str>) -> Value {
                         "width": width.to_string(), "height": "13"
                     })
                 };
-                let mut icon = layer("mark", 9, 13);
+                // Align the narrow F optically with the right edge of the logos.
+                let mut icon = layer("mark", if kind == "fable" { 11.0 } else { 7.0 }, 13);
                 if kind == "fable" {
                     icon["content"] = text("F", "center", &palette["label"]);
                 } else if service == "external" {
@@ -108,13 +109,13 @@ pub fn theme(variant: Option<&str>) -> Value {
                     _ => format!("{{{provider}.{kind}.label}}"),
                 };
                 let mut period = if service == "external" {
-                    layer("period", 26, 17)
+                    layer("period", 26.0, 17)
                 } else {
-                    layer("period", 24, 20)
+                    layer("period", 24.0, 19)
                 };
                 period["content"] = text(&label, "left", &palette["label"]);
                 if service == "cursor" && kind == "session" {
-                    period["content"]["font_size"] = json!("9");
+                    period["content"]["font_size"] = json!("8");
                 } else if service == "external" || service == "cursor" {
                     period["content"]["font_size"] = json!("10");
                 } else if kind == "weekly" {
@@ -122,7 +123,7 @@ pub fn theme(variant: Option<&str>) -> Value {
                         json!(format!("if({provider}.weekly.label == '30d', 10, 12)"));
                 }
                 layers.push(period);
-                let mut bar = layer("segments", 44, 31);
+                let mut bar = layer("segments", 43.0, 29);
                 bar["y"] = json!(format!("{slot}.y + 1"));
                 bar["height"] = json!("11");
                 bar["content"] = spec["segments"].clone();
@@ -131,32 +132,36 @@ pub fn theme(variant: Option<&str>) -> Value {
                 bar["content"]["track"] = json!({"color": palette["track"]});
                 layers.push(bar);
                 if kind == "credits" {
-                    let mut balance = layer("value", 79, 71);
+                    let mut balance = layer("value", 75.0, 75);
                     balance["content"] = text(&format!("${{{key}.balance:0.00}}"), "left", value);
                     layers.push(balance);
                     continue;
                 }
-                let mut badge = layer("value", 79, 30);
+                // Anchor both numbers to the separator. Shorter times leave
+                // the extra space between columns, outside the reading.
+                let mut badge = layer("value", 75.0, 30);
                 badge["content"] = text(&format!("{{{key}.display:percent}}"), "right", value);
                 layers.push(badge);
                 let timer = format!("{render} && {key}.reset.seconds > 0");
-                let mut dot = layer("dot", 111, 8);
+                let mut dot = layer("dot", 105.0, 8);
                 dot["render"] = json!(format!("{timer} && !({stale})"));
                 dot["content"] = text("·", "center", value);
                 layers.push(dot);
-                let mut marker = layer("stale", 111, 8);
+                let mut marker = layer("stale", 105.5, 8);
                 marker["render"] = json!(format!("{render} && ({stale})"));
                 marker["content"] = text("~", "center", value);
+                // Leave breathing room beside 100% at fractional scales.
+                marker["content"]["font_size"] = json!("10");
                 layers.push(marker);
                 for (part, comparison, color) in
                     [("time", "<", value), ("days", ">=", &palette["label"])]
                 {
-                    let mut time = layer(part, 119, 31);
+                    let mut time = layer(part, 113.0, 31);
                     time["render"] =
                         json!(format!("{timer} && {key}.reset.seconds {comparison} 86400"));
                     time["content"] = text(
                         &format!("{{{key}.reset.seconds:duration_grid}}"),
-                        "right",
+                        "left",
                         color,
                     );
                     layers.push(time);
