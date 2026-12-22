@@ -70,6 +70,48 @@ pub(crate) fn builtin_icon(path: &str) -> Option<&'static [u8]> {
         "assets/limits-icons-copilot-light.png" => Some(include_bytes!(
             "../themes/assets/limits-icons-copilot-light.png"
         )),
+        "assets/mono-limits-icons-claude-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-claude-dark.png"
+        )),
+        "assets/mono-limits-icons-claude-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-claude-light.png"
+        )),
+        "assets/mono-limits-icons-gemini-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-gemini-dark.png"
+        )),
+        "assets/mono-limits-icons-gemini-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-gemini-light.png"
+        )),
+        "assets/mono-limits-icons-codex-filled-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-codex-filled-dark.png"
+        )),
+        "assets/mono-limits-icons-codex-filled-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-codex-filled-light.png"
+        )),
+        "assets/mono-limits-icons-opencode-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-opencode-dark.png"
+        )),
+        "assets/mono-limits-icons-opencode-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-opencode-light.png"
+        )),
+        "assets/mono-limits-icons-cursor-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-cursor-dark.png"
+        )),
+        "assets/mono-limits-icons-cursor-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-cursor-light.png"
+        )),
+        "assets/mono-limits-icons-grok-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-grok-dark.png"
+        )),
+        "assets/mono-limits-icons-grok-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-grok-light.png"
+        )),
+        "assets/mono-limits-icons-copilot-dark.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-copilot-dark.png"
+        )),
+        "assets/mono-limits-icons-copilot-light.png" => Some(include_bytes!(
+            "../themes/assets/mono-limits-icons-copilot-light.png"
+        )),
         _ => None,
     }
 }

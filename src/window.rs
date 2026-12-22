@@ -1834,7 +1834,7 @@ fn update_configured_placement(
 
 fn apply_custom_theme(
     hwnd: HWND,
-    icon_grid_graphite: bool,
+    icon_grid_palette: crate::app_settings::IconGridPalette,
     path: Option<PathBuf>,
     document: Option<ThemeDocument>,
 ) -> Result<(), String> {
@@ -1846,7 +1846,7 @@ fn apply_custom_theme(
             .and_then(|state| state.active_theme.clone()),
     };
     let mut loaded = loaded.unwrap_or_else(ThemeDocument::starter);
-    loaded.apply_icon_grid_palette(icon_grid_graphite);
+    loaded.apply_icon_grid_palette(icon_grid_palette);
     let theme_clock_interval = loaded.current_time_refresh_interval();
     let tray_theme_uses_current_time = theme_tray_uses_current_time(&loaded);
     let old_hook = {
@@ -2352,7 +2352,7 @@ pub fn run() {
         let active_theme_path = startup.path;
         startup
             .document
-            .apply_icon_grid_palette(settings.icon_grid_graphite);
+            .apply_icon_grid_palette(settings.icon_grid_palette);
         let active_theme = Some(startup.document);
         let custom_theme_enabled = true;
         let theme_clock_interval = active_theme
@@ -3393,7 +3393,7 @@ fn reload_external_settings(hwnd: HWND) {
     unsafe {
         set_controller_timer(Some(hwnd), TIMER_POLL, settings.poll_interval_ms, None);
     }
-    let _ = apply_custom_theme(hwnd, settings.icon_grid_graphite, theme_path, None);
+    let _ = apply_custom_theme(hwnd, settings.icon_grid_palette, theme_path, None);
     if lock_enabled {
         // apply_custom_theme leaves the window as a popup; re-embed a
         // previously ejected widget so the lock takes effect at once.

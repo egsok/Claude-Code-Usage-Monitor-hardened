@@ -233,19 +233,25 @@ impl StudioApp {
                         language.text("Palette"),
                         language.text("Follows the Windows taskbar theme"),
                         |ui| {
-                            let graphite = &mut self.settings.icon_grid_graphite;
-                            let label =
-                                |on| language.text(if on { "Graphite" } else { "Service colors" });
+                            let palette = &mut self.settings.icon_grid_palette;
                             Dropdown::from_id_salt("icon_grid_palette")
                                 .width(220.0)
-                                .selected_text(label(*graphite))
+                                .selected_text(language.text(palette.label()))
                                 .show_ui(ui, |ui| {
-                                    for on in [false, true] {
-                                        if dropdown_selectable_label(ui, *graphite == on, label(on))
-                                            .clicked()
-                                            && *graphite != on
+                                    for choice in [
+                                        IconGridPalette::ServiceColors,
+                                        IconGridPalette::Graphite,
+                                        IconGridPalette::FullGraphite,
+                                    ] {
+                                        if dropdown_selectable_label(
+                                            ui,
+                                            *palette == choice,
+                                            language.text(choice.label()),
+                                        )
+                                        .clicked()
+                                            && *palette != choice
                                         {
-                                            *graphite = on;
+                                            *palette = choice;
                                             changed = true;
                                         }
                                     }

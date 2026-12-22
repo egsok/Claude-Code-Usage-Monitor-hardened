@@ -45,11 +45,12 @@ fn main() {
 
 fn build_themes() {
     let output_dir = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR was not set"));
-    for (name, graphite) in [
-        ("limits-icons.json", false),
-        ("limits-icons-graphite.json", true),
+    for (name, palette) in [
+        ("limits-icons.json", None),
+        ("limits-icons-graphite.json", Some("graphite")),
+        ("limits-icons-mono.json", Some("mono")),
     ] {
-        let icons = build_limits_icons::theme(graphite);
+        let icons = build_limits_icons::theme(palette);
         write_if_changed(&output_dir.join(name), &serde_json::to_vec(&icons).unwrap())
             .expect("Failed to write Icon Grid theme");
     }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::app_settings::IconGridPalette;
 use crate::models::CreditsSection;
 
 fn icons() -> ThemeDocument {
@@ -278,9 +279,41 @@ fn seven_service_labels_icons_and_scaling() {
 #[test]
 fn graphite_preserves_service_icons_and_scaling() {
     let mut theme = icons();
-    theme.apply_icon_grid_palette(true);
+    theme.apply_icon_grid_palette(IconGridPalette::Graphite);
     assert!(theme.validate().is_empty());
     check_seven_services(theme, "graphite-");
+}
+
+#[test]
+fn full_graphite_is_neutral_in_both_modes_and_keeps_the_layout() {
+    let mut mono = icons();
+    mono.apply_icon_grid_palette(IconGridPalette::FullGraphite);
+    assert!(mono.validate().is_empty());
+    check_text_contrast(&mono, "-light", 215.0);
+    check_text_contrast(&mono, "-dark", 32.0);
+    check_seven_services(mono.clone(), "mono-");
+    check_taskbar_modes(mono, "mono-");
+}
+
+#[test]
+fn studio_thumbnail_sizes_match_selection_handles_including_hidden_layers() {
+    let theme = icons();
+    let (now, data) = compact_readings();
+    let runtime = ThemeRuntime::new(true, true, true);
+    FIXED_RENDER.set(Some((now, true)));
+    let root = &theme.surfaces[0];
+    let sizes = scene_preview_sizes(root, Some(&data), runtime);
+    assert_eq!(sizes.len(), root.children.len());
+    assert!(sizes.iter().any(Option::is_none));
+    assert!(sizes.iter().any(Option::is_some));
+    for (i, size) in sizes.iter().enumerate() {
+        assert_eq!(
+            *size,
+            resolve_object_bounds_with_runtime(&theme, 0, i, Some(&data), runtime)
+                .map(|(_, _, w, h)| (w, h))
+        );
+    }
+    FIXED_RENDER.set(None);
 }
 
 fn check_seven_services(theme: ThemeDocument, prefix: &str) {
@@ -327,7 +360,11 @@ fn check_seven_services(theme: ThemeDocument, prefix: &str) {
                 panic!()
             };
             let mode = if dark { "dark" } else { "light" };
-            assert_eq!(path, &format!("assets/limits-icons-{service}-{mode}.png"));
+            let variant = if prefix == "mono-" { "mono-" } else { "" };
+            assert_eq!(
+                path,
+                &format!("assets/{variant}limits-icons-{service}-{mode}.png")
+            );
         }
         for scale in [1.0, 1.25, 1.5, 2.0] {
             let image =
@@ -340,6 +377,15 @@ fn check_seven_services(theme: ThemeDocument, prefix: &str) {
                     (46.0 * scale).round() as u32
                 )
             );
+            if prefix == "mono-" {
+                assert!(
+                    image
+                        .pixels
+                        .iter()
+                        .all(|p| (p & 255) == ((p >> 8) & 255) && (p & 255) == ((p >> 16) & 255)),
+                    "colored pixel in full graphite"
+                );
+            }
             save_preview(&image, dark, &format!("{prefix}all-{dark}-{scale}"));
         }
         FIXED_RENDER.set(None);
@@ -351,7 +397,7 @@ fn text_keeps_contrast_even_with_stale_readings() {
     // Standard light mockup, plus graphite on light grey and dark taskbars.
     check_text_contrast(&icons(), "-light", 243.0);
     let mut graphite = icons();
-    graphite.apply_icon_grid_palette(true);
+    graphite.apply_icon_grid_palette(IconGridPalette::Graphite);
     check_text_contrast(&graphite, "-light", 215.0);
     check_text_contrast(&graphite, "-dark", 32.0);
 }
@@ -403,7 +449,7 @@ fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
 #[test]
 fn graphite_dims_stale_rows_in_both_taskbar_modes() {
     let mut theme = icons();
-    theme.apply_icon_grid_palette(true);
+    theme.apply_icon_grid_palette(IconGridPalette::Graphite);
     check_taskbar_modes(theme, "graphite-");
 }
 

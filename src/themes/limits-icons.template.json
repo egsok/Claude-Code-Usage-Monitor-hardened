@@ -13,6 +13,16 @@
     "type": "progress", "direction": "left_to_right", "corner_radius": "2",
     "segments": 5, "segment_gap": "1"
   },
+  "mono": {
+    "dark": {
+      "label": "#9E9E9EFF", "track": "#3D3D3DFF", "line": "#606060FF",
+      "value": "#CACACAFF", "fill": "#878787FF"
+    },
+    "light": {
+      "label": "#4C4C4CFF", "track": "#BBBBBBFF", "line": "#909090FF",
+      "value": "#282828FF", "fill": "#464646FF"
+    }
+  },
   "graphite": {
     "dark": {
       "label": "#969EA9FF", "track": "#3A3D43FF", "line": "#5A616BFF",

@@ -26,6 +26,15 @@ pub const POLL_1_HOUR: u32 = POLL_1_HOUR_SECONDS * 1_000;
 // SetTimer clamps longer intervals to USER_TIMER_MAXIMUM (i32::MAX ms).
 pub const MAX_POLL_MINUTES: u32 = i32::MAX as u32 / POLL_1_MIN;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IconGridPalette {
+    #[default]
+    ServiceColors,
+    Graphite,
+    FullGraphite,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SettingsFile {
     /// Hardened monitor persistence; independent of the theme document schema.
@@ -87,7 +96,7 @@ pub struct SettingsFile {
     #[serde(default)]
     pub usage_countdown: bool,
     #[serde(default)]
-    pub icon_grid_graphite: bool,
+    pub icon_grid_palette: IconGridPalette,
     /// Preserve theme fonts and Windows substitution unless explicitly disabled.
     #[serde(default = "default_true")]
     pub use_windows_default_font: bool,
@@ -163,7 +172,7 @@ impl Default for SettingsFile {
             show_copilot: false,
             custom_theme_enabled: true,
             usage_countdown: false,
-            icon_grid_graphite: false,
+            icon_grid_palette: IconGridPalette::default(),
             use_windows_default_font: true,
             active_theme_path: None,
             dashboard_width: None,
@@ -479,7 +488,12 @@ fn decode_settings(content: &str) -> Option<SettingsFile> {
     let legacy_visibility_pending = value
         .as_object()
         .is_some_and(|object| object.contains_key("widget_visible"));
+    let legacy_graphite = value.get("icon_grid_palette").is_none()
+        && value.get("icon_grid_graphite").and_then(|v| v.as_bool()) == Some(true);
     let mut settings: SettingsFile = serde_json::from_value(value).ok()?;
+    if legacy_graphite {
+        settings.icon_grid_palette = IconGridPalette::Graphite;
+    }
     settings.legacy_placement_pending = legacy_placement_pending;
     settings.legacy_visibility_pending = legacy_visibility_pending;
     Some(settings)
@@ -939,6 +953,33 @@ mod tests {
             assert_eq!(json["taskbar_auto_eject"], enabled);
             let restored = decode_settings(&json.to_string()).unwrap();
             assert_eq!(restored.taskbar_auto_eject, enabled);
+        }
+    }
+
+    #[test]
+    fn limits_icons_preserves_the_previous_graphite_choice() {
+        for (json, expected) in [
+            ("{}", IconGridPalette::ServiceColors),
+            (
+                r#"{"icon_grid_graphite":false}"#,
+                IconGridPalette::ServiceColors,
+            ),
+            (r#"{"icon_grid_graphite":true}"#, IconGridPalette::Graphite),
+            (
+                r#"{"icon_grid_graphite":true,"icon_grid_palette":"full_graphite"}"#,
+                IconGridPalette::FullGraphite,
+            ),
+        ] {
+            let decoded = decode_settings(json).unwrap();
+            assert_eq!(decoded.icon_grid_palette, expected);
+            let saved = settings_json(&decoded);
+            assert!(saved.get("icon_grid_graphite").is_none());
+            assert_eq!(
+                decode_settings(&saved.to_string())
+                    .unwrap()
+                    .icon_grid_palette,
+                expected
+            );
         }
     }
 

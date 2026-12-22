@@ -757,6 +757,21 @@ fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
 
 #[test]
 fn limits_icons_palette_survives_restart_switch_and_export_without_repainting_copies() {
+    check_palette_copy(
+        IconGridPalette::Graphite,
+        ["#C5CAD2FF", "#7C8798FF", "#1F2935FF", "#394959FF"],
+    );
+}
+
+#[test]
+fn limits_icons_full_graphite_round_trips_with_grey_icons() {
+    check_palette_copy(
+        IconGridPalette::FullGraphite,
+        ["#CACACAFF", "#878787FF", "#282828FF", "#464646FF"],
+    );
+}
+
+fn check_palette_copy(palette: IconGridPalette, expected: [&str; 4]) {
     let context = egui::Context::default();
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
     let classic = app.theme_path.clone().unwrap();
@@ -764,14 +779,17 @@ fn limits_icons_palette_survives_restart_switch_and_export_without_repainting_co
     app.activate_theme(icons.clone());
     let colors = |theme: &ThemeDocument| serde_json::to_value(&theme.surfaces[0].children).unwrap();
     let original = colors(&app.theme);
-    assert!(!app.settings.icon_grid_graphite);
+    assert_eq!(
+        app.settings.icon_grid_palette,
+        IconGridPalette::ServiceColors
+    );
     assert!(app.theme_for_export().is_builtin());
     let previous = app.settings.clone();
-    app.settings.icon_grid_graphite = true;
+    app.settings.icon_grid_palette = palette;
     app.save_settings(&previous);
     let graphite = colors(&app.theme);
     assert_ne!(graphite, original);
-    for value in ["#C5CAD2FF", "#7C8798FF", "#1F2935FF", "#394959FF"] {
+    for value in expected {
         assert!(graphite.to_string().contains(value));
     }
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
@@ -790,7 +808,7 @@ fn limits_icons_palette_survives_restart_switch_and_export_without_repainting_co
     let copy = app.theme_path.clone().unwrap();
     app.activate_theme(icons.clone());
     let previous = app.settings.clone();
-    app.settings.icon_grid_graphite = false;
+    app.settings.icon_grid_palette = IconGridPalette::ServiceColors;
     app.save_settings(&previous);
     assert_eq!(colors(&app.theme), original);
     assert_eq!(colors(&theme_engine::load_theme(&icons).unwrap()), original);

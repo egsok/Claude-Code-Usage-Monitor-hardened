@@ -1,5 +1,15 @@
 use super::*;
 
+impl IconGridPalette {
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::ServiceColors => "Service colors",
+            Self::Graphite => "Graphite",
+            Self::FullGraphite => "Full graphite",
+        }
+    }
+}
+
 fn usage_cache_display_state(cache: &UsageCache) -> (bool, bool) {
     // Match the widget: account snapshots and stale fallback readings remain
     // visible during recovery, independently of the last network result.
@@ -39,8 +49,8 @@ pub(super) fn save_edited_settings(
         if previous.usage_countdown != edited.usage_countdown {
             current.usage_countdown = edited.usage_countdown;
         }
-        if previous.icon_grid_graphite != edited.icon_grid_graphite {
-            current.icon_grid_graphite = edited.icon_grid_graphite;
+        if previous.icon_grid_palette != edited.icon_grid_palette {
+            current.icon_grid_palette = edited.icon_grid_palette;
         }
         if previous.taskbar_auto_eject != edited.taskbar_auto_eject {
             current.taskbar_auto_eject = edited.taskbar_auto_eject;
@@ -157,7 +167,7 @@ impl StudioApp {
         let startup = theme_engine::startup_theme(settings.active_theme_path.as_deref());
         let theme_path = startup.path;
         let mut theme = startup.document;
-        theme.apply_icon_grid_palette(settings.icon_grid_graphite);
+        theme.apply_icon_grid_palette(settings.icon_grid_palette);
         let history_snapshot = theme.clone();
         let context_menu_path = context_menu::ensure_builtin_context_menus().ok();
         let context_menu = context_menu_path
@@ -283,10 +293,10 @@ impl StudioApp {
         match save_edited_settings(previous, &self.settings) {
             Ok(settings) => {
                 if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID
-                    && previous.icon_grid_graphite != settings.icon_grid_graphite
+                    && previous.icon_grid_palette != settings.icon_grid_palette
                 {
                     self.theme
-                        .apply_icon_grid_palette(settings.icon_grid_graphite);
+                        .apply_icon_grid_palette(settings.icon_grid_palette);
                     self.selection = Selection::Surface(0);
                     self.reset_history();
                     self.preview_dirty = true;
@@ -298,7 +308,7 @@ impl StudioApp {
                 self.notify_owner();
             }
             Err(error) => {
-                self.settings.icon_grid_graphite = previous.icon_grid_graphite;
+                self.settings.icon_grid_palette = previous.icon_grid_palette;
                 self.settings_error = Some(format!(
                     "{}: {error}",
                     self.language().text("Unable to save settings")
@@ -364,7 +374,7 @@ impl StudioApp {
         let language = self.language();
         self.theme = theme;
         self.theme
-            .apply_icon_grid_palette(self.settings.icon_grid_graphite);
+            .apply_icon_grid_palette(self.settings.icon_grid_palette);
         self.theme_path = Some(path.clone());
         self.settings.active_theme_path = Some(path.to_string_lossy().into_owned());
         self.settings.custom_theme_enabled = true;
@@ -444,9 +454,16 @@ impl StudioApp {
     pub(super) fn theme_for_export(&self) -> ThemeDocument {
         let mut theme = self.theme.clone();
         // An import may only reuse a built-in ID for its canonical document.
-        if theme.id == theme_engine::LIMITS_ICONS_THEME_ID && self.settings.icon_grid_graphite {
+        if theme.id == theme_engine::LIMITS_ICONS_THEME_ID
+            && self.settings.icon_grid_palette != IconGridPalette::ServiceColors
+        {
             theme.id = unique_id("theme");
-            theme.name = format!("{} · {}", theme.name, self.language().text("Graphite"));
+            theme.name = format!(
+                "{} · {}",
+                theme.name,
+                self.language()
+                    .text(self.settings.icon_grid_palette.label())
+            );
         }
         theme
     }

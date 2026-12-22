@@ -565,11 +565,12 @@ impl StudioApp {
                 for surface_index in 0..surface_count {
                     let selected = self.selection == Selection::Surface(surface_index);
                     let mut surface = self.theme.surfaces[surface_index].clone();
+                    let runtime = self.theme_runtime_for_surface(surface_index);
                     let (preview_width, preview_height) = theme_engine::resolve_surface_size(
                         &self.theme,
                         surface_index,
                         self.usage.as_ref(),
-                        self.theme_runtime_for_surface(surface_index),
+                        runtime,
                     );
                     let preview_size = egui::vec2(preview_width as f32, preview_height as f32);
                     let roots: Vec<usize> = surface
@@ -661,26 +662,23 @@ impl StudioApp {
                                 true,
                             );
                         if state.is_open() {
+                            let sizes = theme_engine::scene_preview_sizes(
+                                &surface,
+                                self.usage.as_ref(),
+                                runtime,
+                            );
                             state.show_body_indented(&responses.expand_button, ui, |ui| {
                                 *ui.visuals_mut() = body_visuals;
                                 for index in roots {
-                                    if pending_drop.is_none() {
-                                        pending_drop = self.object_tree_row(
-                                            ui,
-                                            surface_index,
-                                            index,
-                                            1,
-                                            read_only,
-                                        );
-                                    } else {
-                                        self.object_tree_row(
-                                            ui,
-                                            surface_index,
-                                            index,
-                                            1,
-                                            read_only,
-                                        );
-                                    }
+                                    let drop = self.object_tree_row(
+                                        ui,
+                                        surface_index,
+                                        index,
+                                        1,
+                                        read_only,
+                                        &sizes,
+                                    );
+                                    pending_drop = pending_drop.or(drop);
                                 }
                             });
                         }
@@ -743,6 +741,7 @@ impl StudioApp {
         index: usize,
         depth: usize,
         read_only: bool,
+        sizes: &[Option<(f64, f64)>],
     ) -> Option<(Selection, SceneDropTarget)> {
         let language = self.language();
         let mut object = self
@@ -751,15 +750,9 @@ impl StudioApp {
             .get(surface)
             .and_then(|s| s.children.get(index))
             .cloned()?;
-        let preview_size = theme_engine::resolve_object_bounds_with_runtime(
-            &self.theme,
-            surface,
-            index,
-            self.usage.as_ref(),
-            self.theme_runtime_for_surface(surface),
-        )
-        .map(|(_, _, width, height)| egui::vec2(width as f32, height as f32))
-        .unwrap_or_else(|| egui::vec2(24.0, 24.0));
+        let preview_size = sizes[index]
+            .map(|(width, height)| egui::vec2(width as f32, height as f32))
+            .unwrap_or_else(|| egui::vec2(24.0, 24.0));
         let children: Vec<usize> = self.theme.surfaces[surface]
             .children
             .iter()
@@ -818,12 +811,9 @@ impl StudioApp {
                 state.show_body_indented(&responses.expand_button, ui, |ui| {
                     *ui.visuals_mut() = body_visuals;
                     for child in children {
-                        if pending_drop.is_none() {
-                            pending_drop =
-                                self.object_tree_row(ui, surface, child, depth + 1, read_only);
-                        } else {
-                            self.object_tree_row(ui, surface, child, depth + 1, read_only);
-                        }
+                        let drop =
+                            self.object_tree_row(ui, surface, child, depth + 1, read_only, sizes);
+                        pending_drop = pending_drop.or(drop);
                     }
                 });
             }

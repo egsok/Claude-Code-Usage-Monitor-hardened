@@ -82,9 +82,10 @@ ten days and whole days thereafter. Studio templates can use `duration_grid`.
 
 With Icon Grid active, open **Settings → Appearance → Palette**. **Service colors**
 is the default. **Graphite** uses neutral text and bars while keeping the service
-icons in colour. Both palettes follow the light or dark Windows taskbar.
+icons in colour. **Full graphite** uses grey tones throughout, including
+the icons. All three palettes follow the light or dark Windows taskbar.
 The choice persists across restarts and theme changes. Duplicating Icon Grid
-keeps the selected colours in the copy. Exporting Graphite creates an editable
+keeps the selected colours in the copy. Exporting either graphite palette creates an editable
 copy on import. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)
 are bundled with the application.
 

@@ -88,6 +88,7 @@ copilot_window_title = "ตัวติดตามการใช้งาน C
 "Palette" = "ชุดสี"
 "Service colors" = "สีประจำบริการ"
 "Graphite" = "กราไฟต์"
+"Full graphite" = "กราไฟต์ทั้งหมด"
 "Follows the Windows taskbar theme" = "ปรับตามธีมแถบงานของ Windows"
 "Add an image to the asset library" = "เพิ่มรูปภาพลงในคลังแอสเซท"
 "Add image" = "เพิ่มรูปภาพ"

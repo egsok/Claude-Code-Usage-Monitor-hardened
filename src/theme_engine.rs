@@ -2427,14 +2427,21 @@ impl ThemeDocument {
     }
 
     /// Only the built-in uses this preference. A Studio copy owns its colors.
-    pub fn apply_icon_grid_palette(&mut self, graphite: bool) {
+    pub fn apply_icon_grid_palette(&mut self, palette: crate::app_settings::IconGridPalette) {
+        use crate::app_settings::IconGridPalette;
         if self.id != LIMITS_ICONS_THEME_ID {
             return;
         }
-        let source = if graphite {
-            include_str!(concat!(env!("OUT_DIR"), "/limits-icons-graphite.json"))
-        } else {
-            include_str!(concat!(env!("OUT_DIR"), "/limits-icons.json"))
+        let source = match palette {
+            IconGridPalette::ServiceColors => {
+                include_str!(concat!(env!("OUT_DIR"), "/limits-icons.json"))
+            }
+            IconGridPalette::Graphite => {
+                include_str!(concat!(env!("OUT_DIR"), "/limits-icons-graphite.json"))
+            }
+            IconGridPalette::FullGraphite => {
+                include_str!(concat!(env!("OUT_DIR"), "/limits-icons-mono.json"))
+            }
         };
         *self = serde_json::from_str(source).expect("built-in Icon Grid theme");
         self.prepare_runtime();

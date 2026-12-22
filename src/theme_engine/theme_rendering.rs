@@ -453,6 +453,33 @@ pub fn resolve_object_bounds_with_runtime(
     if object_index >= surface.children.len() {
         return None;
     }
+    let geometry = scene_geometry_resolver(surface, data, runtime)(object_index)?;
+    Some((
+        geometry.x + surface_horizontal_padding(theme, surface_index, runtime) as f64,
+        geometry.y,
+        geometry.width,
+        geometry.height,
+    ))
+}
+
+/// Resolve all thumbnails with the same data context, including placeholders
+/// for hidden layers so that indices still match the editor's scene tree.
+pub(crate) fn scene_preview_sizes(
+    surface: &SceneObject,
+    data: Option<&AppUsageData>,
+    runtime: ThemeRuntime,
+) -> Vec<Option<(f64, f64)>> {
+    let mut resolve = scene_geometry_resolver(surface, data, runtime);
+    (0..surface.children.len())
+        .map(|index| resolve(index).map(|g| (g.width, g.height)))
+        .collect()
+}
+
+fn scene_geometry_resolver<'a>(
+    surface: &'a SceneObject,
+    data: Option<&AppUsageData>,
+    runtime: ThemeRuntime,
+) -> impl FnMut(usize) -> Option<ObjectGeometry> + 'a {
     let mut warnings = Vec::new();
     let (width, height) = resolve_object_size(surface, data, runtime, &mut warnings);
     let canvas = Canvas {
@@ -464,22 +491,18 @@ pub fn resolve_object_bounds_with_runtime(
     };
     let context = DataContext::from_usage_with_runtime(data, &canvas, runtime);
     let mut cache = vec![None; surface.children.len()];
-    let geometry = resolve_geometry(
-        object_index,
-        surface,
-        &canvas,
-        &surface.children,
-        &context,
-        &mut cache,
-        &mut Vec::new(),
-        &mut Vec::new(),
-    )?;
-    Some((
-        geometry.x + surface_horizontal_padding(theme, surface_index, runtime) as f64,
-        geometry.y,
-        geometry.width,
-        geometry.height,
-    ))
+    move |object_index| {
+        resolve_geometry(
+            object_index,
+            surface,
+            &canvas,
+            &surface.children,
+            &context,
+            &mut cache,
+            &mut Vec::new(),
+            &mut warnings,
+        )
+    }
 }
 
 pub fn resolve_surface_size(

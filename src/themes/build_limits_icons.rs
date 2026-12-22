@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 // Expand once to ordinary editable Studio layers. Inherit Classic's placement,
 // mouse actions and tray roots without duplicating the tray definitions.
-pub fn theme(graphite: bool) -> Value {
+pub fn theme(variant: Option<&str>) -> Value {
     let spec: Value = serde_json::from_str(include_str!("limits-icons.template.json")).unwrap();
     let mut theme: Value = serde_json::from_str(include_str!("classic-usage-widget.json")).unwrap();
     theme["id"] = json!("limits-icons");
@@ -12,16 +12,12 @@ pub fn theme(graphite: bool) -> Value {
     root["name"] = spec["description"].clone();
     root["width"] = json!("4 + max(1, grid.columns) * 150");
     let mut layers = Vec::new();
-    if !graphite {
+    if variant.is_none() {
         layers.push(spec["divider"].clone());
     }
     for (mode, condition) in [("dark", "system.dark"), ("light", "!system.dark")] {
-        let palette = if graphite {
-            &spec["graphite"][mode]
-        } else {
-            &spec[mode]
-        };
-        if graphite {
+        let palette = &variant.map_or(&spec, |key| &spec[key])[mode];
+        if variant.is_some() {
             let mut divider = spec["divider"].clone();
             divider["id"] = json!(format!("divider-{mode}"));
             divider["render"] = json!(condition);
@@ -52,7 +48,7 @@ pub fn theme(graphite: bool) -> Value {
                     other => other,
                 };
                 let row = format!("{service}-{kind}");
-                let ink = if graphite {
+                let ink = if variant.is_some() {
                     palette
                 } else {
                     &palette[if kind == "fable" { "fable" } else { service }]
@@ -100,8 +96,9 @@ pub fn theme(graphite: bool) -> Value {
                     } else {
                         service
                     };
+                    let prefix = if variant == Some("mono") { "mono-" } else { "" };
                     icon["background"] = json!({"type": "image", "fit": "contain",
-                        "path": format!("assets/limits-icons-{asset}-{mode}.png")});
+                        "path": format!("assets/{prefix}limits-icons-{asset}-{mode}.png")});
                 }
                 layers.push(icon);
                 let label = match kind {
