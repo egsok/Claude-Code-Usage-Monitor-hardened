@@ -30,7 +30,7 @@ pub fn check_for_updates() -> Result<UpdateCheckResult, String> {
     let (owner, repo) = github_repo()?;
     let url = format!("https://api.github.com/repos/{owner}/{repo}/releases/latest");
     let agent = github_agent();
-    let mut response = agent
+    let result = agent
         .get(&url)
         .header("Accept", "application/vnd.github+json")
         .header(
@@ -38,12 +38,32 @@ pub fn check_for_updates() -> Result<UpdateCheckResult, String> {
             concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")),
         )
         .header("X-GitHub-Api-Version", "2022-11-28")
-        .call()
-        .map_err(|error| format!("Unable to check GitHub releases: {error}"))?;
-    let release: GitHubRelease = response
-        .body_mut()
-        .read_json()
-        .map_err(|error| format!("Unable to parse GitHub release data: {error}"))?;
+        .call();
+    let release: GitHubRelease = match result {
+        Ok(mut response) => response
+            .body_mut()
+            .read_json()
+            .map_err(|error| format!("Unable to parse GitHub release data: {error}"))?,
+        Err(ureq::Error::StatusCode(403 | 429)) => {
+            // The public Latest redirect is independent of the anonymous API quota.
+            // Read only the tag. Never follow Location or use it as a download URL.
+            let latest = format!("https://github.com/{owner}/{repo}/releases/latest");
+            let response = agent
+                .head(&latest)
+                .config()
+                .max_redirects(0)
+                .build()
+                .call()
+                .map_err(|error| format!("Unable to check {latest}: {error}"))?;
+            let location = response
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok());
+            release::latest_redirect(response.status().as_u16(), location)
+                .ok_or_else(|| format!("Unable to verify the latest release at {latest}"))?
+        }
+        Err(error) => return Err(format!("Unable to check GitHub releases: {error}")),
+    };
     Ok(
         match release_descriptor(release, env!("CARGO_PKG_VERSION"))? {
             Some(release) => UpdateCheckResult::Available(release),

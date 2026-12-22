@@ -1550,6 +1550,8 @@ impl DataContext {
         );
         let strings = runtime.language.strings();
         context.insert_string("i18n.locale", runtime.language.code());
+        context.insert_string("i18n.no_readings", runtime.language.text("No readings"));
+        context.insert_string("i18n.settings", strings.settings);
         context.insert_string("i18n.session_window", strings.session_window);
         context.insert_string("i18n.weekly_window", strings.weekly_window);
         context.insert_string("i18n.cursor_auto_window", strings.cursor_auto_window);

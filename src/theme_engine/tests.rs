@@ -2326,7 +2326,13 @@ fn limits_icons_distinguish_new_unset_missing_and_invalid_profiles() {
         assert_eq!(result.origin, reason);
         assert!(result.document.is_builtin_classic());
     };
-    check(None, ThemeOrigin::FreshProfile);
+    let first = startup_theme(None);
+    assert_eq!(first.origin, ThemeOrigin::FreshProfile);
+    assert_eq!(first.document.id, LIMITS_ICONS_THEME_ID);
+    assert_eq!(
+        first.path.unwrap(),
+        themes_directory().join("limits-icons.json")
+    );
     // Library remains but settings may have been deleted.
     check(None, ThemeOrigin::UnsetPath);
     check(Some(""), ThemeOrigin::UnsetPath);

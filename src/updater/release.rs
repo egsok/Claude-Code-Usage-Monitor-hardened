@@ -14,6 +14,21 @@ pub(super) struct GitHubRelease {
     prerelease: bool,
 }
 
+pub(super) fn latest_redirect(status: u16, location: Option<&str>) -> Option<GitHubRelease> {
+    let (owner, repo) = super::github_repo().ok()?;
+    let prefix = format!("https://github.com/{owner}/{repo}/releases/tag/");
+    let tag = location?.strip_prefix(&prefix)?;
+    let version = Version::parse(tag.strip_prefix('v')?).ok()?;
+    if status != 302 || !version.pre.is_empty() || !version.build.is_empty() {
+        return None;
+    }
+    Some(GitHubRelease {
+        tag_name: tag.to_owned(),
+        draft: false,
+        prerelease: false,
+    })
+}
+
 pub(super) fn release_descriptor(
     release: GitHubRelease,
     current: &str,
@@ -51,6 +66,31 @@ mod tests {
             tag_name: tag.into(),
             draft: false,
             prerelease: false,
+        }
+    }
+
+    #[test]
+    fn latest_fallback_accepts_only_this_forks_stable_tag_and_keeps_version_checks() {
+        let url =
+            "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.8";
+        let check = |current| {
+            release_descriptor(latest_redirect(302, Some(url)).unwrap(), current).unwrap()
+        };
+        assert_eq!(check("2.23.7").unwrap().latest_version, "2.23.8");
+        assert!(check("2.23.8").is_none());
+        assert!(check("2.23.9").is_none());
+        assert!(latest_redirect(200, Some(url)).is_none());
+        assert!(latest_redirect(302, None).is_none());
+        for bad in [
+            url.replace("egsok", "other"),
+            url.replace("https:", "http:"),
+            url.replace("github.com", "github.com.example.org"),
+            format!("{url}/extra"),
+            format!("{url}?ref=other"),
+            format!("{url}-beta"),
+            format!("{url}+metadata"),
+        ] {
+            assert!(latest_redirect(302, Some(&bad)).is_none(), "{bad}");
         }
     }
 

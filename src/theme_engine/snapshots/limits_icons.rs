@@ -18,6 +18,43 @@ fn credits() -> CreditsSection {
 }
 
 #[test]
+fn empty_grid_opens_settings_and_never_covers_a_reading() {
+    let (now, usage) = compact_readings();
+    let theme = icons();
+    let runtime =
+        ThemeRuntime::new(true, true, true).with_language(LanguageId::from_code("ru").unwrap());
+    let surface = &theme.surfaces[0];
+    for dark in [true, false] {
+        FIXED_RENDER.set(Some((now, dark)));
+        let canvas = Canvas::default();
+        let ctx = DataContext::from_usage_with_runtime(None, &canvas, runtime);
+        let (layers, warnings) =
+            resolve_objects_for(surface, &canvas, &surface.children, None, runtime);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        for (y, caption) in [(12., "Нет данных"), (30., "Настройки →")] {
+            let id = hit_test_mouse_event(&theme, 0, 60., y, None, runtime).unwrap();
+            let layer = layers.iter().find(|l| l.source.id == id).unwrap();
+            let SceneContent::Text { template, .. } = &layer.source.content else {
+                panic!()
+            };
+            assert_eq!(format_template(template, &ctx), caption);
+            assert_eq!(
+                layer.source.mouse_events.as_ref().unwrap().click,
+                "show_dashboard()"
+            );
+        }
+        let (live, _) =
+            resolve_objects_for(surface, &canvas, &surface.children, Some(&usage), runtime);
+        assert!(!live
+            .iter()
+            .any(|l| l.source.id.starts_with("settings-") || l.source.id.starts_with("empty-")));
+        let image = render_theme_surface_with_runtime_at_scale(&theme, 0, None, runtime, 1.5);
+        save_preview(&image, dark, &format!("empty-{dark}"));
+        FIXED_RENDER.set(None);
+    }
+}
+
+#[test]
 fn packs_complete_services_into_three_rows_and_keeps_overflow() {
     let (now, base) = compact_readings();
     let theme = icons();
@@ -443,8 +480,9 @@ fn long_periods_leave_visible_space_before_the_gauge() {
 
 #[test]
 fn text_keeps_contrast_even_with_stale_readings() {
-    // Standard light mockup, plus graphite on light grey and dark taskbars.
+    // Include the darker light-grey background observed on a translucent taskbar.
     check_text_contrast(&icons(), "-light", 243.0);
+    check_text_contrast(&icons(), "-light", 215.0);
     let mut graphite = icons();
     graphite.apply_icon_grid_palette(IconGridPalette::Graphite);
     check_text_contrast(&graphite, "-light", 215.0);

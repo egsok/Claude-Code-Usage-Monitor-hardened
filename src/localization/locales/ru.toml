@@ -67,6 +67,7 @@ grok_window_title = "Монитор использования Grok"
 copilot_window_title = "Монитор использования Copilot"
 
 [translations]
+"No readings" = "Нет данных"
 "Auto-move above taskbar" = "Автоперенос над панелью"
 "Move widgets above the taskbar when buttons overlap. Turning this off may cover buttons." = "Переносить виджеты над панелью задач, если они перекрывают кнопки. Если отключить, виджеты могут закрывать кнопки."
 "Disabled in the experimental build" = "Отключено в экспериментальной сборке"

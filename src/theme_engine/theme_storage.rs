@@ -454,7 +454,17 @@ pub(crate) fn startup_theme(selected: Option<&str>) -> StartupTheme {
             Err(_) if matches!(path.try_exists(), Ok(false)) => ThemeOrigin::MissingFile,
             Err(_) => ThemeOrigin::InvalidTheme,
         },
-        None if fresh => ThemeOrigin::FreshProfile,
+        None if fresh => {
+            let path = themes_directory().join(format!("{LIMITS_ICONS_THEME_ID}.json"));
+            if let Some(document) = classic.as_ref().and_then(|_| load_theme(&path).ok()) {
+                return StartupTheme {
+                    origin: ThemeOrigin::FreshProfile,
+                    path: Some(path),
+                    document,
+                };
+            }
+            ThemeOrigin::FreshProfile
+        }
         None => ThemeOrigin::UnsetPath,
     };
     crate::diagnose::log_lazy(|| format!("Classic startup fallback: {origin:?}"));

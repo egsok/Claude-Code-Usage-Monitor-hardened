@@ -31,12 +31,18 @@ pub fn theme(variant: Option<&str>) -> Value {
             content["color"] = json!({"color": color});
             content
         };
-        layers.push(json!({
-            "id": format!("empty-{mode}"), "name": "No readings",
-            "render": format!("{condition} && !grid.columns"),
-            "x": "9", "y": "16", "width": "136", "height": "13",
-            "content": text("--", "center", &palette["label"])
-        }));
+        for (part, y, caption) in [
+            ("empty", "7", "{i18n.no_readings}"),
+            ("settings", "24", "{i18n.settings} →"),
+        ] {
+            layers.push(json!({
+                "id": format!("{part}-{mode}"), "name": part,
+                "render": format!("{condition} && !grid.columns"),
+                "x": "9", "y": y, "width": "136", "height": "15",
+                "mouse_events": {"click": "show_dashboard()"},
+                "content": text(caption, "center", &palette["label"])
+            }));
+        }
         for &(provider, windows) in GROUPS {
             let service = provider.rsplit('.').next().unwrap();
             for &window in windows {

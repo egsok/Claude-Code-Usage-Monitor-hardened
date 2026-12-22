@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "claude-code-usage-monitor"
-version = "2.23.8"
+version = "2.23.9"
 dependencies = [
  "eframe",
  "egui-directx11",

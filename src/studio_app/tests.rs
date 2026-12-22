@@ -100,6 +100,67 @@ fn run_test_ui(context: &egui::Context, input: egui::RawInput, run_ui: impl FnMu
 }
 
 #[test]
+fn icon_grid_palette_is_visible_and_selectable_without_scrolling() {
+    let context = egui::Context::default();
+    let mut app = StudioApp::new_with_context(&context, 0, Page::Settings);
+    app.settings = app_settings::update_settings(|s| s.language = Some("en".into())).unwrap();
+    let mut frame = |events| {
+        let mut output = context.run_ui(
+            egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(DEFAULT_DASHBOARD_WIDTH, DEFAULT_DASHBOARD_HEIGHT),
+                )),
+                events,
+                ..Default::default()
+            },
+            |ui| app.draw(ui),
+        );
+        output.textures_delta.clear();
+        output
+    };
+    let position = |output: &egui::FullOutput, label: &str| {
+        output
+            .shapes
+            .iter()
+            .find_map(|s| match &s.shape {
+                egui::epaint::Shape::Text(text) if text.galley.job.text == label => {
+                    let point = text.pos + text.galley.size() / 2.;
+                    s.clip_rect.contains(point).then_some(point)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing visible control: {label}"))
+    };
+    let click = |pos| {
+        let mut events = vec![egui::Event::PointerMoved(pos)];
+        for pressed in [true, false] {
+            events.push(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        events
+    };
+    let initial = frame(vec![]);
+    let button = position(&initial, "Service colors");
+    assert!(button.y > position(&initial, "Icon Grid").y);
+    frame(click(button));
+    let popup = frame(vec![]);
+    let graphite = position(&popup, "Full graphite");
+    println!("Palette {button:?}, full graphite {graphite:?}");
+    frame(click(graphite));
+    let selected = frame(vec![]);
+    position(&selected, "Full graphite");
+    assert_eq!(
+        app_settings::load_settings().icon_grid_palette,
+        IconGridPalette::FullGraphite
+    );
+}
+
+#[test]
 fn settings_wheel_moves_between_one_and_two_rows_per_notch() {
     let context = egui::Context::default();
     let mut top = 0.0;
@@ -759,7 +820,7 @@ mod monitor_reconnection {
 }
 
 #[test]
-fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
+fn limits_icons_start_only_on_fresh_profiles_and_duplicate_without_replacing_existing_themes() {
     // Fail before Studio initializes its library if test isolation ever regresses.
     let dir = app_settings::app_data_directory();
     assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
@@ -773,7 +834,16 @@ fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
     assert!(!settings.exists());
     let context = egui::Context::default();
     let fresh = StudioApp::new_with_context(&context, 0, Page::Studio);
-    assert_eq!(fresh.theme.id, theme_engine::CLASSIC_THEME_ID);
+    assert_eq!(fresh.theme.id, theme_engine::LIMITS_ICONS_THEME_ID);
+    assert_eq!(
+        app_settings::load_settings()
+            .active_theme_path
+            .as_deref()
+            .map(Path::new),
+        fresh.theme_path.as_deref()
+    );
+    let reopened = StudioApp::new_with_context(&context, 0, Page::Settings);
+    assert_eq!(reopened.theme.id, theme_engine::LIMITS_ICONS_THEME_ID);
     app_settings::write_json_atomic(&settings, &serde_json::json!({"poll_interval_ms":900000}))
         .unwrap();
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
@@ -816,8 +886,9 @@ fn limits_icons_full_graphite_round_trips_with_grey_icons() {
 fn check_palette_copy(palette: IconGridPalette, expected: [&str; 4]) {
     let context = egui::Context::default();
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
-    let classic = app.theme_path.clone().unwrap();
-    let icons = classic.with_file_name("limits-icons.json");
+    let icons = app.theme_path.clone().unwrap();
+    let classic = icons.with_file_name("classic-usage-widget.json");
+    app.activate_theme(classic.clone());
     app.activate_theme(icons.clone());
     let colors = |theme: &ThemeDocument| serde_json::to_value(&theme.surfaces[0].children).unwrap();
     let original = colors(&app.theme);
@@ -869,7 +940,7 @@ fn bundled_compact_is_selectable_on_fresh_profile_and_preserves_existing_choice(
         .expect("compact theme should be selectable without import")
         .path
         .clone();
-    assert_eq!(app.theme.id, theme_engine::CLASSIC_THEME_ID);
+    assert_eq!(app.theme.id, theme_engine::LIMITS_ICONS_THEME_ID);
     app.activate_theme(compact.clone());
     assert_eq!(app.theme.id, theme_engine::HARDENED_COMPACT_THEME_ID);
     assert_eq!(

@@ -159,12 +159,21 @@ impl StudioApp {
         initial_page: Page,
     ) -> Self {
         crate::diagnose::log_lazy(|| format!("dashboard started owner={owner}"));
-        let settings = app_settings::load_settings();
+        let mut settings = app_settings::load_settings();
         let language = localization::resolve_language(
             settings.language.as_deref().and_then(LanguageId::from_code),
         );
         configure_style(context, language);
         let startup = theme_engine::startup_theme(settings.active_theme_path.as_deref());
+        // Studio can start before the widget. Installing the library makes the
+        // directory nonempty, so remember the initial selection on that path too.
+        let mut settings_error = None;
+        if startup.origin == theme_engine::ThemeOrigin::FreshProfile {
+            if let Some(path) = &startup.path {
+                settings.active_theme_path = Some(path.to_string_lossy().into_owned());
+                settings_error = save_active_theme(&settings).err();
+            }
+        }
         let theme_path = startup.path;
         let mut theme = startup.document;
         theme.apply_icon_grid_palette(settings.icon_grid_palette);
@@ -233,7 +242,7 @@ impl StudioApp {
             asset_page_filter: String::new(),
             asset_page_selected: None,
             asset_error: None,
-            settings_error: None,
+            settings_error,
             theme_error: None,
             pending_unsaved_action: None,
             asset_delete_confirmation: None,

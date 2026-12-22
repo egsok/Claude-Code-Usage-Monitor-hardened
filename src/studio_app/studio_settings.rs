@@ -14,6 +14,85 @@ impl StudioApp {
             ui.add_space(8.0);
         }
         settings_scroll_area(ui, |ui| {
+            section(ui, language.text("Appearance"), |ui| {
+                setting_row(
+                    ui,
+                    language.text("Active theme"),
+                    language.text("The widget is managed in Theme Studio"),
+                    |ui| {
+                        Dropdown::from_id_salt("active_theme")
+                            .width(220.0)
+                            .selected_text(&self.theme.name)
+                            .show_ui(ui, |ui| {
+                                for theme in themes.iter() {
+                                    let selected =
+                                        self.theme_path.as_deref() == Some(theme.path.as_path());
+                                    if dropdown_selectable_label(ui, selected, &theme.label)
+                                        .clicked()
+                                    {
+                                        requested_theme = Some(theme.path.clone());
+                                    }
+                                }
+                            });
+                    },
+                );
+                if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID {
+                    setting_separator(ui);
+                    setting_row(
+                        ui,
+                        &format!("{} · Icon Grid", language.text("Palette")),
+                        language.text("Follows the Windows taskbar theme"),
+                        |ui| {
+                            let palette = &mut self.settings.icon_grid_palette;
+                            Dropdown::from_id_salt("icon_grid_palette")
+                                .width(220.0)
+                                .selected_text(language.text(palette.label()))
+                                .show_ui(ui, |ui| {
+                                    for choice in [
+                                        IconGridPalette::ServiceColors,
+                                        IconGridPalette::Graphite,
+                                        IconGridPalette::FullGraphite,
+                                    ] {
+                                        if dropdown_selectable_label(
+                                            ui,
+                                            *palette == choice,
+                                            language.text(choice.label()),
+                                        )
+                                        .clicked()
+                                            && *palette != choice
+                                        {
+                                            *palette = choice;
+                                            changed = true;
+                                        }
+                                    }
+                                });
+                        },
+                    );
+                }
+                setting_separator(ui);
+                setting_row(
+                    ui,
+                    language.text("Use Windows default font"),
+                    language.text("Turn off to use Segoe UI for widget text"),
+                    |ui| {
+                        changed |= Toggle::new(&mut self.settings.use_windows_default_font)
+                            .labels(language.text("Enabled"), language.text("Disabled"))
+                            .show(ui)
+                            .changed();
+                    },
+                );
+                setting_separator(ui);
+                setting_row(
+                    ui,
+                    language.text("Theme editor"),
+                    language.text("Create and edit themes"),
+                    |ui| {
+                        if ui.button(language.text("Open Theme Studio")).clicked() {
+                            open_theme_studio = true;
+                        }
+                    },
+                );
+            });
             section(ui, language.text("General"), |ui| {
                 setting_row(
                     ui,
@@ -189,85 +268,6 @@ impl StudioApp {
                                     .changed();
                                 }
                             });
-                    },
-                );
-            });
-            section(ui, language.text("Appearance"), |ui| {
-                setting_row(
-                    ui,
-                    language.text("Use Windows default font"),
-                    language.text("Turn off to use Segoe UI for widget text"),
-                    |ui| {
-                        changed |= Toggle::new(&mut self.settings.use_windows_default_font)
-                            .labels(language.text("Enabled"), language.text("Disabled"))
-                            .show(ui)
-                            .changed();
-                    },
-                );
-                setting_separator(ui);
-                setting_row(
-                    ui,
-                    language.text("Active theme"),
-                    language.text("The widget is managed in Theme Studio"),
-                    |ui| {
-                        Dropdown::from_id_salt("active_theme")
-                            .width(220.0)
-                            .selected_text(&self.theme.name)
-                            .show_ui(ui, |ui| {
-                                for theme in themes.iter() {
-                                    let selected =
-                                        self.theme_path.as_deref() == Some(theme.path.as_path());
-                                    if dropdown_selectable_label(ui, selected, &theme.label)
-                                        .clicked()
-                                    {
-                                        requested_theme = Some(theme.path.clone());
-                                    }
-                                }
-                            });
-                    },
-                );
-                if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID {
-                    setting_separator(ui);
-                    setting_row(
-                        ui,
-                        language.text("Palette"),
-                        language.text("Follows the Windows taskbar theme"),
-                        |ui| {
-                            let palette = &mut self.settings.icon_grid_palette;
-                            Dropdown::from_id_salt("icon_grid_palette")
-                                .width(220.0)
-                                .selected_text(language.text(palette.label()))
-                                .show_ui(ui, |ui| {
-                                    for choice in [
-                                        IconGridPalette::ServiceColors,
-                                        IconGridPalette::Graphite,
-                                        IconGridPalette::FullGraphite,
-                                    ] {
-                                        if dropdown_selectable_label(
-                                            ui,
-                                            *palette == choice,
-                                            language.text(choice.label()),
-                                        )
-                                        .clicked()
-                                            && *palette != choice
-                                        {
-                                            *palette = choice;
-                                            changed = true;
-                                        }
-                                    }
-                                });
-                        },
-                    );
-                }
-                setting_separator(ui);
-                setting_row(
-                    ui,
-                    language.text("Theme editor"),
-                    language.text("Create and edit themes"),
-                    |ui| {
-                        if ui.button(language.text("Open Theme Studio")).clicked() {
-                            open_theme_studio = true;
-                        }
                     },
                 );
             });

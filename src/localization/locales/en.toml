@@ -67,6 +67,7 @@ grok_window_title = "Grok Usage Monitor"
 copilot_window_title = "Copilot Usage Monitor"
 
 [translations]
+"No readings" = "No readings"
 "Auto-move above taskbar" = "Auto-move above taskbar"
 "Move widgets above the taskbar when buttons overlap. Turning this off may cover buttons." = "Move widgets above the taskbar when buttons overlap. Turning this off may cover buttons."
 "Disabled in the experimental build" = "Disabled in the experimental build"

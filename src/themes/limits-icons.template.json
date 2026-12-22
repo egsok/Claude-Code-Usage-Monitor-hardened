@@ -47,12 +47,12 @@
   },
   "light": {
     "label": "#3A2A7AFF", "track": "#D2CACBFF",
-    "claude":   {"value": "#A94F32FF"},
-    "fable":    {"value": "#8A5A1EFF"},
-    "gemini":   {"value": "#1967D2FF"},
-    "external": {"value": "#1967D2FF"},
+    "claude":   {"value": "#8E422AFF"},
+    "fable":    {"value": "#784E1AFF"},
+    "gemini":   {"value": "#1555AEFF"},
+    "external": {"value": "#1555AEFF"},
     "codex":    {"value": "#241A56FF"},
-    "opencode": {"value": "#226738FF"},
+    "opencode": {"value": "#216436FF"},
     "cursor":   {"value": "#343744FF"},
     "grok":     {"value": "#175D6AFF"},
     "copilot":  {"value": "#633FA1FF"}
