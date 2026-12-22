@@ -110,6 +110,7 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
                     continue;
                 };
                 assert_eq!(*segments, 5);
+                assert_eq!(layer.height, 11.0);
                 let col = (layer.x / 150.0) as usize;
                 assert_eq!(layer.x, 44.0 + 150.0 * col as f64);
                 assert!(layer.y >= bottoms[col] && layer.y + layer.height <= 46.0);
@@ -143,9 +144,9 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
             }
             if case == "month" {
                 assert_eq!(label("period-codex-weekly"), "30d");
-                assert!(!layers
-                    .iter()
-                    .any(|l| l.source.id.starts_with("time-") || l.source.id.starts_with("dot-")));
+                assert!(!layers.iter().any(|l| l.source.id.starts_with("time-")
+                    || l.source.id.starts_with("days-")
+                    || l.source.id.starts_with("dot-")));
             }
             if case == "balance" {
                 assert_eq!(label("codex-credits-value"), "$24.10");
@@ -287,6 +288,10 @@ fn seven_service_labels_icons_and_scaling() {
         assert!(warnings.is_empty(), "{warnings:?}");
         let ctx = DataContext::from_usage_with_runtime(Some(&data), &canvas, runtime);
         for (id, expected) in [
+            ("time-claude-session", "4:07"),
+            ("time-gemini-session", "0:45"),
+            ("days-gemini-weekly", "4.7d"),
+            ("days-copilot-weekly", "28d"),
             ("period-opencode-session", "5h"),
             ("period-opencode-weekly", "30d"),
             ("period-cursor-session", "Auto"),
@@ -374,7 +379,19 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
 #[test]
 fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
     let (now, mut usage) = compact_readings();
+    let mut c = usage.get(ProviderId::Claude).unwrap().clone();
+    c.limits[0].usage.resets_at = Some(now + Duration::from_secs(86_399));
+    usage.insert(ProviderId::Claude, c);
     let theme = icons();
+    // A truncated GDI label still has the correct template value. Give the
+    // reference timer extra space on its left, keeping the right edge fixed.
+    let mut wide = theme.clone();
+    for layer in &mut wide.surfaces[0].children {
+        if layer.id.starts_with("time-claude-fable-") {
+            layer.x.0.push_str(" - 12");
+            layer.width.0.push_str(" + 12");
+        }
+    }
     let runtime = ThemeRuntime::new(true, true, true);
     let canvas = Canvas {
         width: 304,
@@ -391,6 +408,23 @@ fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
             let (layers, warnings) =
                 resolve_objects_for(root, &canvas, &root.children, Some(&usage), runtime);
             assert!(warnings.is_empty(), "{warnings:?}");
+            let ctx = DataContext::from_usage_with_runtime(Some(&usage), &canvas, runtime);
+            for (id, expected, x) in [
+                ("claude-fable-value", "100%", 79.),
+                ("stale-claude-fable", "~", 111.),
+                ("time-claude-fable", "23:59", 119.),
+                ("time-codex-weekly", "10:10", 269.),
+            ] {
+                let item = layers.iter().find(|l| l.source.id.starts_with(id)).unwrap();
+                let SceneContent::Text { template, .. } = &item.source.content else {
+                    panic!()
+                };
+                assert_eq!(format_template(template, &ctx), expected);
+                assert_eq!(item.x, x);
+            }
+            assert!(!layers
+                .iter()
+                .any(|l| l.source.id.starts_with("dot-claude-fable")));
             for (id, x, y, dim) in [
                 ("claude-session", 79., 1., stale),
                 ("claude-fable", 79., 31., true),
@@ -420,6 +454,20 @@ fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
                     )
                 );
                 save_preview(&image, dark, &format!("{dark}-{stale}-{scale}"));
+                if dark && !stale {
+                    let reference = render_theme_surface_with_runtime_at_scale(
+                        &wide,
+                        0,
+                        Some(&usage),
+                        runtime,
+                        scale,
+                    );
+                    assert!(reference.warnings.is_empty());
+                    assert!(
+                        image.pixels == reference.pixels,
+                        "23:59 truncated at {scale}x"
+                    );
+                }
             }
             FIXED_RENDER.set(None);
         }

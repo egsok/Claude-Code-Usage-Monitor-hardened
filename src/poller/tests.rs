@@ -13,7 +13,25 @@ fn local_countdown_wakes_when_the_displayed_unit_changes() {
         (95_041, 2),
     ] {
         assert_eq!(
-            time_until_display_change_from_secs(seconds),
+            time_until_display_change_from_secs(seconds, false),
+            Duration::from_secs(delay)
+        );
+    }
+}
+
+#[test]
+fn grid_wakes_for_minutes_above_ten_hours_and_skips_second_ticks() {
+    for (seconds, delay) in [
+        (59, 59),
+        (60, 1),
+        (37_800, 1),
+        (86_399, 60),
+        (86_400, 1),
+        (95_041, 2),
+        (900_000, 36_001),
+    ] {
+        assert_eq!(
+            time_until_display_change_from_secs(seconds, true),
             Duration::from_secs(delay)
         );
     }

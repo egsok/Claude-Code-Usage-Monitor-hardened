@@ -618,6 +618,15 @@ pub(super) fn format_value(value: f64, format: &str, context: &DataContext) -> S
     if let Some(value) = format_timestamp(value, format, context) {
         return value;
     }
+    if format.eq_ignore_ascii_case("duration_grid") {
+        let seconds = value.max(0.0) as u64;
+        let day = localized(context, "i18n.day_suffix", "d");
+        return match seconds {
+            864_000.. => format!("{}{day}", seconds / 86_400),
+            86_400.. => format!("{}.{}{day}", seconds / 86_400, seconds / 8_640 % 10),
+            _ => format!("{}:{:02}", seconds / 3600, seconds / 60 % 60),
+        };
+    }
     if format.eq_ignore_ascii_case("duration_short") {
         let seconds = value.max(0.0).floor() as u64;
         let days = seconds / 86_400;

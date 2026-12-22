@@ -739,7 +739,7 @@ fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
     let icons = app
         .available_themes()
         .iter()
-        .find(|item| item.name == "Лимиты · Значки")
+        .find(|item| item.name == "Icon Grid")
         .unwrap()
         .path
         .clone();
@@ -751,6 +751,7 @@ fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
     assert!(!app.theme_is_read_only());
     let reopened = StudioApp::new_with_context(&context, 0, Page::Studio);
     assert_eq!(reopened.theme.name, "Custom icons");
+    assert!(reopened.theme.uses_grid_countdown());
     assert_eq!(std::fs::read(icons).unwrap(), original);
 }
 

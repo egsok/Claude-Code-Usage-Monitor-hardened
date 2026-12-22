@@ -40,6 +40,12 @@ pub(crate) fn builtin_icon(path: &str) -> Option<&'static [u8]> {
         "assets/limits-icons-codex-light.png" => Some(include_bytes!(
             "../themes/assets/limits-icons-codex-light.png"
         )),
+        "assets/limits-icons-codex-filled-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-codex-filled-dark.png"
+        )),
+        "assets/limits-icons-codex-filled-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-codex-filled-light.png"
+        )),
         "assets/limits-icons-opencode-dark.png" => Some(include_bytes!(
             "../themes/assets/limits-icons-opencode-dark.png"
         )),

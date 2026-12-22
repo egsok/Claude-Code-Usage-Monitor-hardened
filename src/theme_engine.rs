@@ -2398,6 +2398,16 @@ pub fn execute_mouse_actions(
 }
 
 impl ThemeDocument {
+    /// Look at the templates so editable copies retain the same refresh cadence.
+    pub(crate) fn uses_grid_countdown(&self) -> bool {
+        self.surfaces.iter().any(|root| {
+            std::iter::once(root).chain(&root.children).any(|object| {
+                matches!(&object.content, SceneContent::Text { template, .. }
+                    if template.contains(":duration_grid}"))
+            })
+        })
+    }
+
     /// How often a live clock can visibly change. Minute-only clocks avoid the
     /// much more expensive second-by-second surface rendering path.
     pub fn current_time_refresh_interval(&self) -> Option<Duration> {

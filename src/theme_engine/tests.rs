@@ -489,6 +489,29 @@ fn templates_apply_numeric_character_formats() {
 }
 
 #[test]
+fn grid_countdown_only_uses_the_colon_for_hours_and_minutes() {
+    let context = DataContext::default();
+    for (seconds, expected) in [
+        (0.9, "0:00"),
+        (59.9, "0:00"),
+        (60.0, "0:01"),
+        (2_700.0, "0:45"),
+        (3_600.0, "1:00"),
+        (14_879.9, "4:07"),
+        (36_000.0, "10:00"),
+        (86_399.9, "23:59"),
+        (86_400.0, "1.0d"),
+        (410_400.0, "4.7d"),
+        (863_999.0, "9.9d"),
+        (864_000.0, "10d"),
+        (2_419_200.0, "28d"),
+    ] {
+        assert_eq!(format_value(seconds, "duration_grid", &context), expected);
+    }
+    assert!(!ThemeDocument::starter().uses_grid_countdown());
+}
+
+#[test]
 fn compact_countdown_shows_whole_minutes_below_ten_hours() {
     let context = DataContext::default();
     for (seconds, expected) in [

@@ -580,17 +580,22 @@ fn is_leap(y: u64) -> bool {
 }
 
 /// Calculate how long until the display text would change
-pub fn time_until_display_change(resets_at: Option<SystemTime>) -> Option<Duration> {
+pub fn time_until_display_change(resets_at: Option<SystemTime>, grid: bool) -> Option<Duration> {
     let reset = resets_at?;
     let remaining = reset.duration_since(SystemTime::now()).ok()?;
-    Some(time_until_display_change_from_secs(remaining.as_secs()))
+    Some(time_until_display_change_from_secs(
+        remaining.as_secs(),
+        grid,
+    ))
 }
 
-fn time_until_display_change_from_secs(total_secs: u64) -> Duration {
-    // Match duration_short: tenths of a day, whole hours, H:MM, then minutes/seconds.
+fn time_until_display_change_from_secs(total_secs: u64, grid: bool) -> Duration {
+    // duration_grid keeps minutes through 23:59 and hides seconds in the final minute.
     let step = match total_secs {
+        864_000.. if grid => 86_400,
         86_400.. => 8_640,
-        36_000.. => 3_600,
+        36_000.. if !grid => 3_600,
+        0..=59 if grid => return Duration::from_secs(total_secs.max(1)),
         60.. => 60,
         _ => 1,
     };

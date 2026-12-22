@@ -3214,10 +3214,14 @@ fn schedule_countdown_timer() {
     }
 
     // Countdown updates are local; reset never starts a network timer.
+    let grid = s
+        .active_theme
+        .as_ref()
+        .is_some_and(ThemeDocument::uses_grid_countdown);
     let min_delay = s.data.as_ref().and_then(|data| {
         data.all_usage()
             .flat_map(|usage| usage.sections())
-            .filter_map(|section| poller::time_until_display_change(section.resets_at))
+            .filter_map(|section| poller::time_until_display_change(section.resets_at, grid))
             .min()
     });
 

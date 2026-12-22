@@ -1,5 +1,5 @@
 {
-  "name": "Лимиты · Значки",
+  "name": "Icon Grid",
   "description": "Claude, Antigravity (Gemini, Claude + GPT), Codex, OpenCode, Cursor, Grok, Copilot",
   "divider": {
     "id": "divider", "name": "Divider", "y": "10", "width": "3", "height": "25",

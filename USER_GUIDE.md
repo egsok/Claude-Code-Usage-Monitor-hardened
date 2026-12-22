@@ -65,16 +65,20 @@ If you delete one, you can import it again from [the theme files](src/themes).
 In the short countdown, `4:07` means four hours and seven minutes until
 reset. The timer updates locally. It does not trigger a provider request.
 
-### Лимиты · Значки (Limits · Icons)
+### Icon Grid
 
-Choose **Лимиты · Значки** in **Settings → Appearance → Active theme** for a
+Choose **Icon Grid** in **Settings → Appearance → Active theme** for a
 compact widget with Claude (including Fable), Antigravity, Codex, OpenCode,
 Cursor, Grok and GitHub Copilot. In **Settings → Providers**, turn on
 **Antigravity (Gemini)** and **Antigravity (Claude + GPT)** independently.
 The latter appears as **Ext**. Cursor has separate Auto and API rows. OpenCode
 shows the higher usage of its weekly and monthly windows, labelled 7d or 30d.
 Classic v1 remains the default. Each column holds up to three rows. A dollar
-sign marks a separate balance row. Dim rows show the last known readings.
+sign marks a separate balance row. Dim rows with a tilde show the last known readings.
+Below one day, the countdown always shows hours and minutes. For example,
+`0:45` means 45 minutes and `0:00` means less than a minute. At reset the
+timer disappears. Longer countdowns show days, rounded down to tenths below
+ten days and whole days thereafter. Studio templates can use `duration_grid`.
 The colours follow the Windows taskbar. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)
 are bundled with the application.
 

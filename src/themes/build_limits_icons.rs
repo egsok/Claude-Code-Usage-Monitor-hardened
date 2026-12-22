@@ -76,8 +76,14 @@ pub fn theme() -> Value {
                     icon["content"] = text("Ext", "left", &palette["label"]);
                     icon["content"]["font_size"] = json!("10");
                 } else {
+                    // Keep the old OpenAI paths intact for saved Studio copies.
+                    let asset = if service == "codex" {
+                        "codex-filled"
+                    } else {
+                        service
+                    };
                     icon["background"] = json!({"type": "image", "fit": "contain",
-                        "path": format!("assets/limits-icons-{service}-{mode}.png")});
+                        "path": format!("assets/limits-icons-{asset}-{mode}.png")});
                 }
                 layers.push(icon);
                 let label = match kind {
@@ -89,9 +95,9 @@ pub fn theme() -> Value {
                 let mut period = if service == "external" {
                     layer("period", 26, 17)
                 } else {
-                    layer("period", 22, 21)
+                    layer("period", 24, 20)
                 };
-                period["content"] = text(&label, "center", &palette["label"]);
+                period["content"] = text(&label, "left", &palette["label"]);
                 if service == "cursor" && kind == "session" {
                     period["content"]["font_size"] = json!("9");
                 } else if service == "external" || service == "cursor" {
@@ -102,34 +108,44 @@ pub fn theme() -> Value {
                 }
                 layers.push(period);
                 let mut bar = layer("segments", 44, 31);
+                bar["y"] = json!(format!("{slot}.y + 1"));
+                bar["height"] = json!("11");
                 bar["content"] = spec["segments"].clone();
                 bar["content"]["value"] = json!(format!("{key}.display"));
                 bar["content"]["fill"] = json!({"color": ink.get("fill").unwrap_or(value)});
                 bar["content"]["track"] = json!({"color": palette["track"]});
                 layers.push(bar);
                 if kind == "credits" {
-                    let mut balance = layer("value", 79, 72);
+                    let mut balance = layer("value", 79, 71);
                     balance["content"] = text(&format!("${{{key}.balance:0.00}}"), "left", value);
                     layers.push(balance);
                     continue;
                 }
                 let mut badge = layer("value", 79, 30);
-                badge["width"] = json!(format!("if({stale}, 39, 30)"));
-                badge["content"] = text(&format!("{{{key}.display:usage_badge}}"), "right", value);
+                badge["content"] = text(&format!("{{{key}.display:percent}}"), "right", value);
                 layers.push(badge);
                 let timer = format!("{render} && {key}.reset.seconds > 0");
-                let mut dot = layer("dot", 109, 10);
+                let mut dot = layer("dot", 111, 8);
                 dot["render"] = json!(format!("{timer} && !({stale})"));
                 dot["content"] = text("·", "center", value);
                 layers.push(dot);
-                let mut time = layer("time", 119, 32);
-                time["render"] = json!(timer);
-                time["content"] = text(
-                    &format!("{{{key}.reset.seconds:duration_short}}"),
-                    "left",
-                    value,
-                );
-                layers.push(time);
+                let mut marker = layer("stale", 111, 8);
+                marker["render"] = json!(format!("{render} && ({stale})"));
+                marker["content"] = text("~", "center", value);
+                layers.push(marker);
+                for (part, comparison, color) in
+                    [("time", "<", value), ("days", ">=", &palette["label"])]
+                {
+                    let mut time = layer(part, 119, 31);
+                    time["render"] =
+                        json!(format!("{timer} && {key}.reset.seconds {comparison} 86400"));
+                    time["content"] = text(
+                        &format!("{{{key}.reset.seconds:duration_grid}}"),
+                        "right",
+                        color,
+                    );
+                    layers.push(time);
+                }
             }
         }
     }
