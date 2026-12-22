@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 
 // Expand once to ordinary editable Studio layers. Inherit Classic's placement,
 // mouse actions and tray roots without duplicating the tray definitions.
-pub fn theme() -> Value {
+pub fn theme(graphite: bool) -> Value {
     let spec: Value = serde_json::from_str(include_str!("limits-icons.template.json")).unwrap();
     let mut theme: Value = serde_json::from_str(include_str!("classic-usage-widget.json")).unwrap();
     theme["id"] = json!("limits-icons");
@@ -11,9 +11,23 @@ pub fn theme() -> Value {
     let root = &mut theme["surfaces"][0];
     root["name"] = spec["description"].clone();
     root["width"] = json!("4 + max(1, grid.columns) * 150");
-    let mut layers = vec![spec["divider"].clone()];
+    let mut layers = Vec::new();
+    if !graphite {
+        layers.push(spec["divider"].clone());
+    }
     for (mode, condition) in [("dark", "system.dark"), ("light", "!system.dark")] {
-        let palette = &spec[mode];
+        let palette = if graphite {
+            &spec["graphite"][mode]
+        } else {
+            &spec[mode]
+        };
+        if graphite {
+            let mut divider = spec["divider"].clone();
+            divider["id"] = json!(format!("divider-{mode}"));
+            divider["render"] = json!(condition);
+            divider["background"]["colour"]["color"] = palette["line"].clone();
+            layers.push(divider);
+        }
         let text = |template: &str, align: &str, color: &Value| {
             let mut content = spec["text"].clone();
             content["template"] = json!(template);
@@ -38,7 +52,11 @@ pub fn theme() -> Value {
                     other => other,
                 };
                 let row = format!("{service}-{kind}");
-                let ink = &palette[if kind == "fable" { "fable" } else { service }];
+                let ink = if graphite {
+                    palette
+                } else {
+                    &palette[if kind == "fable" { "fable" } else { service }]
+                };
                 let value = &ink["value"];
                 let stale = match kind {
                     "fable" => "claude.stale || claude.model.fable.stale".to_string(),

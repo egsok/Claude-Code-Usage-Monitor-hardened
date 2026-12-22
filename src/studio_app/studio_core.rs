@@ -39,6 +39,9 @@ pub(super) fn save_edited_settings(
         if previous.usage_countdown != edited.usage_countdown {
             current.usage_countdown = edited.usage_countdown;
         }
+        if previous.icon_grid_graphite != edited.icon_grid_graphite {
+            current.icon_grid_graphite = edited.icon_grid_graphite;
+        }
         if previous.taskbar_auto_eject != edited.taskbar_auto_eject {
             current.taskbar_auto_eject = edited.taskbar_auto_eject;
         }
@@ -153,7 +156,8 @@ impl StudioApp {
         configure_style(context, language);
         let startup = theme_engine::startup_theme(settings.active_theme_path.as_deref());
         let theme_path = startup.path;
-        let theme = startup.document;
+        let mut theme = startup.document;
+        theme.apply_icon_grid_palette(settings.icon_grid_graphite);
         let history_snapshot = theme.clone();
         let context_menu_path = context_menu::ensure_builtin_context_menus().ok();
         let context_menu = context_menu_path
@@ -278,6 +282,15 @@ impl StudioApp {
     pub(super) fn save_settings(&mut self, previous: &SettingsFile) {
         match save_edited_settings(previous, &self.settings) {
             Ok(settings) => {
+                if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID
+                    && previous.icon_grid_graphite != settings.icon_grid_graphite
+                {
+                    self.theme
+                        .apply_icon_grid_palette(settings.icon_grid_graphite);
+                    self.selection = Selection::Surface(0);
+                    self.reset_history();
+                    self.preview_dirty = true;
+                }
                 self.settings = settings;
                 self.synced_poll_interval_ms = self.settings.poll_interval_ms;
                 self.synced_taskbar_lock = self.settings.lock_taskbar;
@@ -285,6 +298,7 @@ impl StudioApp {
                 self.notify_owner();
             }
             Err(error) => {
+                self.settings.icon_grid_graphite = previous.icon_grid_graphite;
                 self.settings_error = Some(format!(
                     "{}: {error}",
                     self.language().text("Unable to save settings")
@@ -349,6 +363,8 @@ impl StudioApp {
     pub(super) fn activate_loaded_theme(&mut self, theme: ThemeDocument, path: PathBuf) {
         let language = self.language();
         self.theme = theme;
+        self.theme
+            .apply_icon_grid_palette(self.settings.icon_grid_graphite);
         self.theme_path = Some(path.clone());
         self.settings.active_theme_path = Some(path.to_string_lossy().into_owned());
         self.settings.custom_theme_enabled = true;
@@ -425,9 +441,20 @@ impl StudioApp {
         }
     }
 
+    pub(super) fn theme_for_export(&self) -> ThemeDocument {
+        let mut theme = self.theme.clone();
+        // An import may only reuse a built-in ID for its canonical document.
+        if theme.id == theme_engine::LIMITS_ICONS_THEME_ID && self.settings.icon_grid_graphite {
+            theme.id = unique_id("theme");
+            theme.name = format!("{} · {}", theme.name, self.language().text("Graphite"));
+        }
+        theme
+    }
+
     pub(super) fn export_theme_from_dialog(&mut self) {
         let language = self.language();
-        let default_name = format!("{}.zip", safe_file_name(&self.theme.name, "theme"));
+        let theme = self.theme_for_export();
+        let default_name = format!("{}.zip", safe_file_name(&theme.name, "theme"));
         let filter = format!(
             "{}\0*.zip\0{}\0*.*\0\0",
             language.text("Theme Studio packages"),
@@ -442,7 +469,7 @@ impl StudioApp {
         ) else {
             return;
         };
-        match theme_package::export_package(&path, &self.theme, &self.context_menu) {
+        match theme_package::export_package(&path, &theme, &self.context_menu) {
             Ok(_) => self.theme_error = None,
             Err(error) => {
                 self.theme_error = Some(format!(

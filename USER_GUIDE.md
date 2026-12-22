@@ -79,7 +79,13 @@ Below one day, the countdown always shows hours and minutes. For example,
 `0:45` means 45 minutes and `0:00` means less than a minute. At reset the
 timer disappears. Longer countdowns show days, rounded down to tenths below
 ten days and whole days thereafter. Studio templates can use `duration_grid`.
-The colours follow the Windows taskbar. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)
+
+With Icon Grid active, open **Settings → Appearance → Palette**. **Service colors**
+is the default. **Graphite** uses neutral text and bars while keeping the service
+icons in colour. Both palettes follow the light or dark Windows taskbar.
+The choice persists across restarts and theme changes. Duplicating Icon Grid
+keeps the selected colours in the copy. Exporting Graphite creates an editable
+copy on import. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)
 are bundled with the application.
 
 ### Edit a built-in theme

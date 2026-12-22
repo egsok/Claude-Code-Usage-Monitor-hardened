@@ -272,8 +272,19 @@ fn all_provider_subsets_show_each_reported_window_once() {
 
 #[test]
 fn seven_service_labels_icons_and_scaling() {
+    check_seven_services(icons(), "");
+}
+
+#[test]
+fn graphite_preserves_service_icons_and_scaling() {
+    let mut theme = icons();
+    theme.apply_icon_grid_palette(true);
+    assert!(theme.validate().is_empty());
+    check_seven_services(theme, "graphite-");
+}
+
+fn check_seven_services(theme: ThemeDocument, prefix: &str) {
     let (now, data) = all_readings();
-    let theme = icons();
     let runtime = ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL));
     let canvas = Canvas {
         width: 754,
@@ -329,15 +340,23 @@ fn seven_service_labels_icons_and_scaling() {
                     (46.0 * scale).round() as u32
                 )
             );
-            save_preview(&image, dark, &format!("all-{dark}-{scale}"));
+            save_preview(&image, dark, &format!("{prefix}all-{dark}-{scale}"));
         }
         FIXED_RENDER.set(None);
     }
 }
 
 #[test]
-fn light_text_keeps_contrast_even_with_stale_readings() {
-    // WCAG relative luminance after compositing on the light mockup (#F3F3F3).
+fn text_keeps_contrast_even_with_stale_readings() {
+    // Standard light mockup, plus graphite on light grey and dark taskbars.
+    check_text_contrast(&icons(), "-light", 243.0);
+    let mut graphite = icons();
+    graphite.apply_icon_grid_palette(true);
+    check_text_contrast(&graphite, "-light", 215.0);
+    check_text_contrast(&graphite, "-dark", 32.0);
+}
+
+fn check_text_contrast(theme: &ThemeDocument, mode: &str, bg: f64) {
     fn linear(channel: f64) -> f64 {
         let c = channel / 255.0;
         if c <= 0.04045 {
@@ -357,8 +376,8 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
         &Canvas::default(),
         ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL)),
     );
-    for layer in &icons().surfaces[0].children {
-        if !layer.id.ends_with("-light") {
+    for layer in &theme.surfaces[0].children {
+        if !layer.id.ends_with(mode) {
             continue;
         }
         let SceneContent::Text { color, .. } = &layer.content else {
@@ -366,10 +385,10 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
         };
         let ink = parse_color(&color.color).unwrap();
         let alpha = evaluate(&layer.visibility.0, &context).unwrap() / 100.0;
-        let mix = |v: u8| linear((f64::from(v) * alpha + 243.0 * (1.0 - alpha)).round());
+        let mix = |v: u8| linear((f64::from(v) * alpha + bg * (1.0 - alpha)).round());
         let luminance = 0.2126 * mix(ink.r) + 0.7152 * mix(ink.g) + 0.0722 * mix(ink.b);
         assert!(
-            (linear(243.0) + 0.05) / (luminance + 0.05) >= 4.5,
+            (linear(bg).max(luminance) + 0.05) / (linear(bg).min(luminance) + 0.05) >= 4.5,
             "{}",
             layer.id
         );
@@ -378,11 +397,21 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
 
 #[test]
 fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
+    check_taskbar_modes(icons(), "");
+}
+
+#[test]
+fn graphite_dims_stale_rows_in_both_taskbar_modes() {
+    let mut theme = icons();
+    theme.apply_icon_grid_palette(true);
+    check_taskbar_modes(theme, "graphite-");
+}
+
+fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
     let (now, mut usage) = compact_readings();
     let mut c = usage.get(ProviderId::Claude).unwrap().clone();
     c.limits[0].usage.resets_at = Some(now + Duration::from_secs(86_399));
     usage.insert(ProviderId::Claude, c);
-    let theme = icons();
     // A truncated GDI label still has the correct template value. Give the
     // reference timer extra space on its left, keeping the right edge fixed.
     let mut wide = theme.clone();
@@ -453,7 +482,7 @@ fn stale_rows_dim_in_place_and_both_taskbar_modes_render() {
                         (46.0 * scale).round() as u32
                     )
                 );
-                save_preview(&image, dark, &format!("{dark}-{stale}-{scale}"));
+                save_preview(&image, dark, &format!("{prefix}{dark}-{stale}-{scale}"));
                 if dark && !stale {
                     let reference = render_theme_surface_with_runtime_at_scale(
                         &wide,

@@ -226,6 +226,33 @@ impl StudioApp {
                             });
                     },
                 );
+                if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID {
+                    setting_separator(ui);
+                    setting_row(
+                        ui,
+                        language.text("Palette"),
+                        language.text("Follows the Windows taskbar theme"),
+                        |ui| {
+                            let graphite = &mut self.settings.icon_grid_graphite;
+                            let label =
+                                |on| language.text(if on { "Graphite" } else { "Service colors" });
+                            Dropdown::from_id_salt("icon_grid_palette")
+                                .width(220.0)
+                                .selected_text(label(*graphite))
+                                .show_ui(ui, |ui| {
+                                    for on in [false, true] {
+                                        if dropdown_selectable_label(ui, *graphite == on, label(on))
+                                            .clicked()
+                                            && *graphite != on
+                                        {
+                                            *graphite = on;
+                                            changed = true;
+                                        }
+                                    }
+                                });
+                        },
+                    );
+                }
                 setting_separator(ui);
                 setting_row(
                     ui,

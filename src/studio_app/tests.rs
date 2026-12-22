@@ -756,6 +756,49 @@ fn limits_icons_are_opt_in_and_duplicate_without_replacing_an_existing_theme() {
 }
 
 #[test]
+fn limits_icons_palette_survives_restart_switch_and_export_without_repainting_copies() {
+    let context = egui::Context::default();
+    let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
+    let classic = app.theme_path.clone().unwrap();
+    let icons = classic.with_file_name("limits-icons.json");
+    app.activate_theme(icons.clone());
+    let colors = |theme: &ThemeDocument| serde_json::to_value(&theme.surfaces[0].children).unwrap();
+    let original = colors(&app.theme);
+    assert!(!app.settings.icon_grid_graphite);
+    assert!(app.theme_for_export().is_builtin());
+    let previous = app.settings.clone();
+    app.settings.icon_grid_graphite = true;
+    app.save_settings(&previous);
+    let graphite = colors(&app.theme);
+    assert_ne!(graphite, original);
+    for value in ["#C5CAD2FF", "#7C8798FF", "#1F2935FF", "#394959FF"] {
+        assert!(graphite.to_string().contains(value));
+    }
+    let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);
+    assert_eq!(colors(&app.theme), graphite);
+    app.activate_theme(classic);
+    assert!(app.theme.is_builtin_classic());
+    app.activate_theme(icons.clone());
+    assert_eq!(colors(&app.theme), graphite);
+    let temp = tempfile::tempdir().unwrap();
+    let package = temp.path().join("graphite.zip");
+    theme_package::export_package(&package, &app.theme_for_export(), &app.context_menu).unwrap();
+    let imported = theme_package::import_path(&package).unwrap();
+    assert!(!imported.theme.is_builtin());
+    assert_eq!(colors(&imported.theme), graphite);
+    app.duplicate_theme("My graphite".into());
+    let copy = app.theme_path.clone().unwrap();
+    app.activate_theme(icons.clone());
+    let previous = app.settings.clone();
+    app.settings.icon_grid_graphite = false;
+    app.save_settings(&previous);
+    assert_eq!(colors(&app.theme), original);
+    assert_eq!(colors(&theme_engine::load_theme(&icons).unwrap()), original);
+    app.activate_theme(copy);
+    assert_eq!(colors(&app.theme), graphite);
+}
+
+#[test]
 fn bundled_compact_is_selectable_on_fresh_profile_and_preserves_existing_choice() {
     let context = egui::Context::default();
     let mut app = StudioApp::new_with_context(&context, 0, Page::Studio);

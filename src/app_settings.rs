@@ -86,6 +86,8 @@ pub struct SettingsFile {
     /// the widget counts down towards a limit rather than up from zero.
     #[serde(default)]
     pub usage_countdown: bool,
+    #[serde(default)]
+    pub icon_grid_graphite: bool,
     /// Preserve theme fonts and Windows substitution unless explicitly disabled.
     #[serde(default = "default_true")]
     pub use_windows_default_font: bool,
@@ -161,6 +163,7 @@ impl Default for SettingsFile {
             show_copilot: false,
             custom_theme_enabled: true,
             usage_countdown: false,
+            icon_grid_graphite: false,
             use_windows_default_font: true,
             active_theme_path: None,
             dashboard_width: None,
