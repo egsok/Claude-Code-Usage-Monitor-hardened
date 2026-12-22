@@ -4,6 +4,15 @@ Notable changes to Claude Code Usage Monitor are documented here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
+## [2.23.9] - 2026-12-22
+
+- Start new profiles with Icon Grid and keep existing theme choices.
+- Place the palette below the active theme. Link to settings from an empty grid.
+- Increase light taskbar contrast and keep stale readings legible.
+- Triple the distance covered by each wheel notch in settings.
+- Check the stable release tag via GitHub's Latest redirect when the
+  metadata API returns HTTP 403 or 429.
+
 ## [2.23.8] - 2026-12-22
 
 - Add Icon Grid for all seven providers with service colours, Graphite

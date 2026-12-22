@@ -2,12 +2,13 @@
 
 This branch integrates upstream v2.23.6 and selected fixes from v2.27.1
 with the hardened fork's passive polling, atomic settings and independent
-monitor copies. Version `2.23.8` adds [Icon Grid](USER_GUIDE.md#icon-grid),
-an optional taskbar theme with three palettes for all seven providers.
+monitor copies. New profiles start with [Icon Grid](USER_GUIDE.md#icon-grid),
+a taskbar theme with three palettes for all seven providers. Upgrading
+preserves your current theme.
 See the release notes for installation and known limitations.
 
-**Release:** [2.23.8](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.8).
-**Release notes and known limitations:** [details](.github/release-notes/v2.23.8.md).
+**Release:** [2.23.9](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.9).
+**Release notes and known limitations:** [details](.github/release-notes/v2.23.9.md).
 **Integration:** [decisions and validation](docs/UPSTREAM-V2.23-INTEGRATION.md).
 V2 keeps its separate profile/startup identity. It does not launch
 provider agents or refresh credentials. If you use a version older than

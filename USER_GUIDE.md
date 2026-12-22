@@ -73,14 +73,19 @@ Cursor, Grok and GitHub Copilot. In **Settings → Providers**, turn on
 **Antigravity (Gemini)** and **Antigravity (Claude + GPT)** independently.
 The latter appears as **Ext**. Cursor has separate Auto and API rows. OpenCode
 shows the higher usage of its weekly and monthly windows, labelled 7d or 30d.
-Classic v1 remains the default. Each column holds up to three rows. A dollar
+New profiles start with Icon Grid from 2.23.9. Existing profiles keep their
+theme, including Classic v1. If there are no readings, click the empty grid
+to open settings and check which providers are enabled.
+
+Each column holds up to three rows. A dollar
 sign marks a separate balance row. Dim rows with a tilde show the last known readings.
 Below one day, the countdown always shows hours and minutes. For example,
 `0:45` means 45 minutes and `0:00` means less than a minute. At reset the
 timer disappears. Longer countdowns show days, rounded down to tenths below
 ten days and whole days thereafter. Studio templates can use `duration_grid`.
 
-With Icon Grid active, open **Settings → Appearance → Palette**. **Service colors**
+With Icon Grid active, find **Palette · Icon Grid** just below **Active theme**
+in **Settings → Appearance**. **Service colors**
 is the default. **Graphite** uses neutral text and bars while keeping the service
 icons in colour. **Full graphite** uses grey tones throughout, including
 the icons. All three palettes follow the light or dark Windows taskbar.

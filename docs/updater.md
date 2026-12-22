@@ -9,6 +9,12 @@ The fork now uses stable vMAJOR.MINOR.PATCH tags independently of upstream.
 The old v2.23.6-hardened.3 tag was never published as a release.
 
 From 2.23.7, the background check requests metadata only, normally every 24 hours.
+From 2.23.9, if the GitHub API returns HTTP 403 or 429, the monitor sends a
+HEAD request to this repository's GitHub Latest page. It accepts only a 302
+with a stable release tag in this repository's canonical URL. It does not
+follow the redirect or use its URL to download files. The same confirmation
+and signature checks apply.
+
 Click the version in the dashboard or use **Settings → Check for updates** in
 the default context menu. Save any edits before accepting the restart prompt.
 Decline to keep the running version. A writable installation folder is required.
