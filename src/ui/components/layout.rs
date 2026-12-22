@@ -40,6 +40,8 @@ pub(crate) fn settings_scroll_area<R>(
         .inner_margin(egui::Margin::symmetric(16, 0))
         .show(ui, |ui| {
             egui::ScrollArea::vertical()
+                // A Windows wheel notch normally moves just 40 pt, less than one setting.
+                .wheel_scroll_multiplier(egui::vec2(1.0, 3.0))
                 .content_margin(egui::Margin::symmetric(16, 0))
                 .show(ui, body)
                 .inner

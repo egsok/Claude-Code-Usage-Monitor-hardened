@@ -561,6 +561,19 @@ fn check_taskbar_modes(theme: ThemeDocument, prefix: &str) {
                     .unwrap();
                 assert_eq!((layer.x, layer.y), (x, y));
                 assert_eq!(layer.opacity < 1., dim);
+                assert!(
+                    layer.opacity >= 0.9,
+                    "{id} text too faint: {}",
+                    layer.opacity
+                );
+                for part in [format!("mark-{id}-"), format!("{id}-segments-")] {
+                    let item = layers
+                        .iter()
+                        .find(|l| l.source.id.starts_with(&part))
+                        .unwrap();
+                    assert_eq!(item.opacity < 1., dim);
+                    assert!(item.opacity >= 0.8, "{part} too faint: {}", item.opacity);
+                }
             }
             for scale in [1.0, 1.25, 1.5, 2.0] {
                 let image = render_theme_surface_with_runtime_at_scale(

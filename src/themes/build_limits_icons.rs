@@ -63,12 +63,11 @@ pub fn theme(variant: Option<&str>) -> Value {
                 };
                 let render = format!("{condition} && {slot}.visible");
                 let layer = |part: &str, x: f64, width: u32| {
-                    // Keep small type legible on the light taskbar. Dim the
-                    // gauge and artwork more strongly than the text.
+                    // The tilde flags old readings. Keep the service and gauge legible.
                     let dim = match part {
-                        "segments" => 55,
-                        "mark" if kind != "fable" && service != "external" => 55,
-                        _ if mode == "dark" => 84,
+                        "segments" => 82,
+                        "mark" if kind != "fable" && service != "external" => 82,
+                        _ if mode == "dark" => 95,
                         _ => 97,
                     };
                     let id = match part {

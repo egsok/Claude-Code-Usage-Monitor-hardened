@@ -100,6 +100,48 @@ fn run_test_ui(context: &egui::Context, input: egui::RawInput, run_ui: impl FnMu
 }
 
 #[test]
+fn settings_wheel_moves_between_one_and_two_rows_per_notch() {
+    let context = egui::Context::default();
+    let mut top = 0.0;
+    let mut start = 0.0;
+    for frame in 0..36 {
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800., 500.),
+            )),
+            time: Some(frame as f64 / 60.),
+            ..Default::default()
+        };
+        input
+            .events
+            .push(egui::Event::PointerMoved(egui::pos2(200., 200.)));
+        if frame == 2 {
+            start = top;
+            input.events.push(egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Line,
+                delta: egui::vec2(0., -1.),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        run_test_ui(&context, input, |ui| {
+            settings_scroll_area(ui, |ui| {
+                let (rect, _) = ui.allocate_exact_size(
+                    egui::vec2(ui.available_width(), 2000.),
+                    egui::Sense::hover(),
+                );
+                top = rect.top();
+            });
+        });
+    }
+    let distance = start - top;
+    println!("Settings wheel travel: {distance} pt");
+    assert!((80.0..=155.0).contains(&distance), "{distance} pt");
+}
+
+#[test]
 fn dashboard_keeps_dark_visuals_when_system_theme_changes() {
     for initial_theme in [None, Some(egui::Theme::Light), Some(egui::Theme::Dark)] {
         let context = egui::Context::default();
