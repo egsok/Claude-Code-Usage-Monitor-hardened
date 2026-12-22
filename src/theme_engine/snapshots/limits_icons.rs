@@ -162,6 +162,174 @@ fn packs_complete_services_into_three_rows_and_keeps_overflow() {
     }
 }
 
+fn all_readings() -> (std::time::SystemTime, AppUsageData) {
+    let (now, mut usage) = compact_readings();
+    let window = |percentage, hours: u64| UsageSection {
+        available: true,
+        percentage,
+        resets_at: Some(now + Duration::from_secs(hours * 3600 + 30)),
+    };
+    let month = |percentage| UsageData {
+        weekly: window(percentage, 28 * 24),
+        weekly_label: Some("30d".into()),
+        monthly: Some(window(percentage, 28 * 24)),
+        ..Default::default()
+    };
+    usage.insert(
+        ProviderId::OpenCode,
+        UsageData {
+            session: window(9.0, 3),
+            ..month(65.0)
+        },
+    );
+    usage.insert(
+        ProviderId::Cursor,
+        UsageData {
+            session: window(18.0, 42),
+            weekly: window(94.0, 42),
+            weekly_label: Some("API".into()),
+            ..Default::default()
+        },
+    );
+    usage.insert(
+        ProviderId::Grok,
+        UsageData {
+            credits: Some(credits()),
+            ..month(100.0)
+        },
+    );
+    usage.insert(ProviderId::Copilot, month(37.0));
+    (now, usage)
+}
+
+#[test]
+fn all_provider_subsets_show_each_reported_window_once() {
+    let (now, data) = all_readings();
+    let theme = icons();
+    let root = &theme.surfaces[0];
+    let rows = [
+        (ProviderId::Claude, 3),
+        (ProviderId::Antigravity, 2),
+        (ProviderId::Codex, 1),
+        (ProviderId::OpenCode, 2),
+        (ProviderId::Cursor, 2),
+        (ProviderId::Grok, 2),
+        (ProviderId::Copilot, 1),
+    ];
+    FIXED_RENDER.set(Some((now, true)));
+    for mask in 1..(1 << rows.len()) {
+        let providers = ProviderSet::from_enabled(
+            rows.iter()
+                .enumerate()
+                .filter(|(i, _)| mask & (1 << i) != 0)
+                .map(|(_, item)| item.0),
+        );
+        let runtime = ThemeRuntime::from_providers(providers);
+        let (width, height) = resolve_surface_size(&theme, 0, Some(&data), runtime);
+        let canvas = Canvas {
+            width,
+            height,
+            ..Default::default()
+        };
+        let (layers, warnings) =
+            resolve_objects_for(root, &canvas, &root.children, Some(&data), runtime);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let bars: Vec<_> = layers
+            .iter()
+            .filter(|l| matches!(l.source.content, SceneContent::Progress { .. }))
+            .collect();
+        for (provider, count) in rows {
+            let key = if provider == ProviderId::Antigravity {
+                "gemini"
+            } else {
+                provider.descriptor().key
+            };
+            assert_eq!(
+                bars.iter()
+                    .filter(|bar| bar.source.id.starts_with(key))
+                    .count(),
+                if providers.contains(provider) {
+                    count
+                } else {
+                    0
+                },
+                "{mask} {key}"
+            );
+        }
+        for (i, bar) in bars.iter().enumerate() {
+            assert!(bar.x + bar.width <= width as f64 && bar.y + bar.height <= height as f64);
+            assert!(bars[..i]
+                .iter()
+                .all(|other| other.x != bar.x || (other.y - bar.y).abs() >= bar.height));
+        }
+        if providers.len() == 1 {
+            assert_eq!((width, height), (154, 46));
+        }
+    }
+    FIXED_RENDER.set(None);
+}
+
+#[test]
+fn seven_service_labels_icons_and_scaling() {
+    let (now, data) = all_readings();
+    let theme = icons();
+    let runtime = ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL));
+    let canvas = Canvas {
+        width: 754,
+        height: 46,
+        ..Default::default()
+    };
+    let root = &theme.surfaces[0];
+    for dark in [false, true] {
+        FIXED_RENDER.set(Some((now, dark)));
+        let (layers, warnings) =
+            resolve_objects_for(root, &canvas, &root.children, Some(&data), runtime);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let ctx = DataContext::from_usage_with_runtime(Some(&data), &canvas, runtime);
+        for (id, expected) in [
+            ("period-opencode-session", "5h"),
+            ("period-opencode-weekly", "30d"),
+            ("period-cursor-session", "Auto"),
+            ("period-cursor-weekly", "API"),
+            ("period-grok-weekly", "30d"),
+            ("grok-credits-value", "$24.10"),
+            ("period-copilot-weekly", "30d"),
+            ("copilot-weekly-value", "37%"),
+        ] {
+            let entry = layers.iter().find(|l| l.source.id.starts_with(id)).unwrap();
+            let SceneContent::Text { template, .. } = &entry.source.content else {
+                panic!()
+            };
+            assert_eq!(format_template(template, &ctx), expected);
+        }
+        for service in ["opencode", "cursor", "grok", "copilot"] {
+            let mark = layers
+                .iter()
+                .find(|l| l.source.id.starts_with(&format!("mark-{service}-")))
+                .unwrap();
+            let LayerBackground::Image { path, .. } = &mark.source.background else {
+                panic!()
+            };
+            let mode = if dark { "dark" } else { "light" };
+            assert_eq!(path, &format!("assets/limits-icons-{service}-{mode}.png"));
+        }
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let image =
+                render_theme_surface_with_runtime_at_scale(&theme, 0, Some(&data), runtime, scale);
+            assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+            assert_eq!(
+                (image.width, image.height),
+                (
+                    (754.0 * scale).round() as u32,
+                    (46.0 * scale).round() as u32
+                )
+            );
+            save_preview(&image, dark, &format!("all-{dark}-{scale}"));
+        }
+        FIXED_RENDER.set(None);
+    }
+}
+
 #[test]
 fn light_text_keeps_contrast_even_with_stale_readings() {
     // WCAG relative luminance after compositing on the light mockup (#F3F3F3).
@@ -173,12 +341,8 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
             ((c + 0.055) / 1.055).powf(2.4)
         }
     }
-    let (_, mut data) = compact_readings();
-    for provider in [
-        ProviderId::Claude,
-        ProviderId::Codex,
-        ProviderId::Antigravity,
-    ] {
+    let (_, mut data) = all_readings();
+    for provider in ProviderId::ALL {
         let mut usage = data.get(provider).unwrap().clone();
         usage.stale = true;
         data.insert(provider, usage);
@@ -186,7 +350,7 @@ fn light_text_keeps_contrast_even_with_stale_readings() {
     let context = DataContext::from_usage_with_runtime(
         Some(&data),
         &Canvas::default(),
-        ThemeRuntime::new(true, true, true),
+        ThemeRuntime::from_providers(ProviderSet::from_enabled(ProviderId::ALL)),
     );
     for layer in &icons().surfaces[0].children {
         if !layer.id.ends_with("-light") {

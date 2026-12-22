@@ -2290,6 +2290,35 @@ fn starter_tray_icons_follow_enabled_providers() {
 }
 
 #[test]
+fn limits_icons_distinguish_new_unset_missing_and_invalid_profiles() {
+    let dir = crate::app_settings::app_data_directory();
+    assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+    assert!(dir
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("ccum-test-"));
+    let check = |path: Option<&str>, reason| {
+        let result = startup_theme(path);
+        assert_eq!(result.origin, reason);
+        assert!(result.document.is_builtin_classic());
+    };
+    check(None, ThemeOrigin::FreshProfile);
+    // Library remains but settings may have been deleted.
+    check(None, ThemeOrigin::UnsetPath);
+    check(Some(""), ThemeOrigin::UnsetPath);
+    let path = dir.join("custom.json");
+    check(path.to_str(), ThemeOrigin::MissingFile);
+    std::fs::write(&path, b"{").unwrap();
+    check(path.to_str(), ThemeOrigin::InvalidTheme);
+    assert_eq!(std::fs::read(&path).unwrap(), b"{");
+    let icons = themes_directory().join("limits-icons.json");
+    let selected = startup_theme(icons.to_str());
+    assert_eq!(selected.origin, ThemeOrigin::Selected);
+    assert_eq!(selected.document.id, LIMITS_ICONS_THEME_ID);
+}
+
+#[test]
 fn built_in_themes_are_valid_and_cannot_be_saved_as_editable_themes() {
     assert_eq!(BUILTIN_THEME_SOURCES.len(), 4);
     assert_eq!(BUILTIN_THEME_SOURCES[0].0, CLASSIC_THEME_ID);

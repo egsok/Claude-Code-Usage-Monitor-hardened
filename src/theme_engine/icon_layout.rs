@@ -5,8 +5,6 @@ impl DataContext {
         let mut columns: Vec<Vec<String>> = Vec::new();
         for &(service, windows) in GROUPS {
             let enabled = match service {
-                "claude" => runtime.provider_enabled(ProviderId::Claude),
-                "codex" => runtime.provider_enabled(ProviderId::Codex),
                 "antigravity.gemini" => {
                     runtime.provider_enabled(ProviderId::Antigravity)
                         && runtime.antigravity_gemini_enabled
@@ -15,7 +13,8 @@ impl DataContext {
                     runtime.provider_enabled(ProviderId::Antigravity)
                         && runtime.antigravity_external_enabled
                 }
-                _ => unreachable!(),
+                _ => runtime
+                    .provider_enabled(ProviderId::from_key(service).expect("known icon provider")),
             };
             let mut rows = Vec::new();
             for window in windows {

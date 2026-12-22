@@ -2292,18 +2292,12 @@ pub fn run() {
 
         let mut settings = load_settings();
         let mut observed_settings = settings.clone();
-        let classic_theme_path = theme_engine::ensure_starter_theme().ok();
-        let mut configured_theme_path = settings.active_theme_path.as_deref().map(PathBuf::from);
-        let mut configured_theme = configured_theme_path
-            .as_deref()
-            .and_then(|path| theme_engine::load_theme(path).ok())
-            .filter(|theme| !theme.is_obsolete_studio_starter());
+        let mut startup = theme_engine::startup_theme(settings.active_theme_path.as_deref());
         let legacy_placement = settings.legacy_placement();
         let legacy_visibility = settings.legacy_widget_visibility();
         if legacy_placement.is_some() || legacy_visibility.is_some() {
-            if configured_theme
-                .as_ref()
-                .is_some_and(|theme| !theme.is_builtin_classic())
+            if startup.origin == theme_engine::ThemeOrigin::Selected
+                && !startup.document.is_builtin_classic()
             {
                 // A user-selected writable theme already owns its presentation.
                 // Consume the obsolete settings without replacing that theme.
@@ -2322,8 +2316,8 @@ pub fn run() {
                 );
                 match theme_engine::save_theme(&migrated) {
                     Ok(path) => {
-                        configured_theme_path = Some(path.clone());
-                        configured_theme = Some(migrated);
+                        startup.path = Some(path.clone());
+                        startup.document = migrated;
                         settings.active_theme_path = Some(path.to_string_lossy().into_owned());
                         settings.custom_theme_enabled = true;
                         settings.consume_legacy_placement();
@@ -2354,16 +2348,8 @@ pub fn run() {
                 );
             }
         }
-        let (active_theme_path, active_theme) = configured_theme
-            .map(|theme| (configured_theme_path, Some(theme)))
-            .unwrap_or_else(|| {
-                let path = classic_theme_path;
-                let theme = path
-                    .as_deref()
-                    .and_then(|path| theme_engine::load_theme(path).ok())
-                    .or_else(|| Some(ThemeDocument::starter()));
-                (path, theme)
-            });
+        let active_theme_path = startup.path;
+        let active_theme = Some(startup.document);
         let custom_theme_enabled = true;
         let theme_clock_interval = active_theme
             .as_ref()

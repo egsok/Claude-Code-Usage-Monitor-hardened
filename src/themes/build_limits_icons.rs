@@ -83,6 +83,7 @@ pub fn theme() -> Value {
                 let label = match kind {
                     "credits" => "$".to_string(),
                     "fable" => "{i18n.weekly_window}".into(),
+                    "session" if service == "cursor" => "{i18n.cursor_auto_window}".into(),
                     _ => format!("{{{provider}.{kind}.label}}"),
                 };
                 let mut period = if service == "external" {
@@ -91,7 +92,9 @@ pub fn theme() -> Value {
                     layer("period", 22, 21)
                 };
                 period["content"] = text(&label, "center", &palette["label"]);
-                if service == "external" {
+                if service == "cursor" && kind == "session" {
+                    period["content"]["font_size"] = json!("9");
+                } else if service == "external" || service == "cursor" {
                     period["content"]["font_size"] = json!("10");
                 } else if kind == "weekly" {
                     period["content"]["font_size"] =

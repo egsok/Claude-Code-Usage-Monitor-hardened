@@ -68,8 +68,11 @@ reset. The timer updates locally. It does not trigger a provider request.
 ### Лимиты · Значки (Limits · Icons)
 
 Choose **Лимиты · Значки** in **Settings → Appearance → Active theme** for a
-compact widget with Claude (including Fable), Gemini, the Antigravity external
-pool (**Ext**) and Codex. The widget omits Copilot, Cursor, Grok and OpenCode.
+compact widget with Claude (including Fable), Antigravity, Codex, OpenCode,
+Cursor, Grok and GitHub Copilot. In **Settings → Providers**, turn on
+**Antigravity (Gemini)** and **Antigravity (Claude + GPT)** independently.
+The latter appears as **Ext**. Cursor has separate Auto and API rows. OpenCode
+shows the higher usage of its weekly and monthly windows, labelled 7d or 30d.
 Classic v1 remains the default. Each column holds up to three rows. A dollar
 sign marks a separate balance row. Dim rows show the last known readings.
 The colours follow the Windows taskbar. Icons from [Lobe Icons](src/themes/assets/Lobe-Icons-LICENSE.txt)

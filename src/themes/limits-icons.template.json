@@ -1,6 +1,6 @@
 {
   "name": "Лимиты · Значки",
-  "description": "Только Claude, Gemini, внешний пул Antigravity и Codex. Без Copilot, Cursor, Grok и OpenCode.",
+  "description": "Claude, Antigravity (Gemini, Claude + GPT), Codex, OpenCode, Cursor, Grok, Copilot",
   "divider": {
     "id": "divider", "name": "Divider", "y": "10", "width": "3", "height": "25",
     "background": {"type": "colour", "colour": {"color": "#BAB1BEFF"}}
@@ -19,7 +19,11 @@
     "fable":    {"value": "#DDBE9AFF", "fill": "#B98A55FF"},
     "gemini":   {"value": "#A9BCE6FF", "fill": "#5F82C9FF"},
     "external": {"value": "#A9BCE6FF", "fill": "#5F82C9FF"},
-    "codex":    {"value": "#DDD4BDFF", "fill": "#A99E83FF"}
+    "codex":    {"value": "#DDD4BDFF", "fill": "#A99E83FF"},
+    "opencode": {"value": "#A9D9B0FF", "fill": "#5FA76DFF"},
+    "cursor":   {"value": "#E0E0E0FF", "fill": "#ABAEBAFF"},
+    "grok":     {"value": "#A0D6DDFF", "fill": "#4B97A3FF"},
+    "copilot":  {"value": "#CFB8F6FF", "fill": "#9F7AD6FF"}
   },
   "light": {
     "label": "#3A2A7AFF", "track": "#D2CACBFF",
@@ -27,6 +31,10 @@
     "fable":    {"value": "#8A5A1EFF"},
     "gemini":   {"value": "#1967D2FF"},
     "external": {"value": "#1967D2FF"},
-    "codex":    {"value": "#241A56FF"}
+    "codex":    {"value": "#241A56FF"},
+    "opencode": {"value": "#226738FF"},
+    "cursor":   {"value": "#343744FF"},
+    "grok":     {"value": "#175D6AFF"},
+    "copilot":  {"value": "#633FA1FF"}
   }
 }

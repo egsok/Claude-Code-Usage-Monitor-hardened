@@ -398,7 +398,7 @@ mod tests {
         theme.id = "my-icons".into();
         assert_eq!(
             export_package(&path, &theme, &context_menu::classic_context_menu()).unwrap(),
-            6
+            14
         );
         let decoded = decode_package(File::open(&path).unwrap()).unwrap();
         for asset in theme_asset_paths(&theme) {

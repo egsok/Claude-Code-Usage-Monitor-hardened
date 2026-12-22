@@ -908,6 +908,33 @@ fn local_frequency_edits_survive_sync_before_save() {
 }
 
 #[test]
+fn limits_icons_studio_saves_single_pool_without_enabling_the_other() {
+    let dir = app_settings::app_data_directory();
+    assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+    assert!(dir
+        .file_name()
+        .unwrap()
+        .to_string_lossy()
+        .starts_with("ccum-test-"));
+    for gemini in [true, false] {
+        let previous = app_settings::update_settings(|s| {
+            s.set_provider_enabled(crate::providers::ProviderId::Antigravity, false)
+        })
+        .unwrap();
+        let mut edited = previous.clone();
+        if gemini {
+            edited.set_antigravity_gemini_enabled(true);
+        } else {
+            edited.set_antigravity_external_enabled(true);
+        }
+        studio_core::save_edited_settings(&previous, &edited).unwrap();
+        let actual = app_settings::load_settings();
+        assert_eq!(actual.antigravity_gemini_enabled(), gemini);
+        assert_eq!(actual.antigravity_external_enabled(), !gemini);
+    }
+}
+
+#[test]
 fn studio_field_edits_preserve_newer_monitor_settings() {
     let previous = SettingsFile::default();
     app_settings::update_settings(|settings| {

@@ -40,6 +40,30 @@ pub(crate) fn builtin_icon(path: &str) -> Option<&'static [u8]> {
         "assets/limits-icons-codex-light.png" => Some(include_bytes!(
             "../themes/assets/limits-icons-codex-light.png"
         )),
+        "assets/limits-icons-opencode-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-opencode-dark.png"
+        )),
+        "assets/limits-icons-opencode-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-opencode-light.png"
+        )),
+        "assets/limits-icons-cursor-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-cursor-dark.png"
+        )),
+        "assets/limits-icons-cursor-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-cursor-light.png"
+        )),
+        "assets/limits-icons-grok-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-grok-dark.png"
+        )),
+        "assets/limits-icons-grok-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-grok-light.png"
+        )),
+        "assets/limits-icons-copilot-dark.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-copilot-dark.png"
+        )),
+        "assets/limits-icons-copilot-light.png" => Some(include_bytes!(
+            "../themes/assets/limits-icons-copilot-light.png"
+        )),
         _ => None,
     }
 }
@@ -339,6 +363,58 @@ fn old_stock_compact(theme: &ThemeDocument) -> Result<bool, String> {
     let bytes = serde_json::to_vec(theme).map_err(|e| e.to_string())?;
     let hash: [u8; 32] = Sha256::digest(bytes).into();
     Ok(KNOWN.contains(&hash))
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum ThemeOrigin {
+    FreshProfile,
+    UnsetPath,
+    MissingFile,
+    InvalidTheme,
+    ObsoleteStarter,
+    Selected,
+}
+
+pub(crate) struct StartupTheme {
+    pub origin: ThemeOrigin,
+    pub path: Option<PathBuf>,
+    pub document: ThemeDocument,
+}
+
+/// Classify before installing bundled files. A deleted settings file alone
+/// does not make a populated profile a new installation.
+pub(crate) fn startup_theme(selected: Option<&str>) -> StartupTheme {
+    let selected = selected
+        .filter(|path| !path.trim().is_empty())
+        .map(PathBuf::from);
+    let fresh = selected.is_none()
+        && match std::fs::read_dir(crate::app_settings::app_data_directory()) {
+            Ok(mut entries) => entries.next().is_none(),
+            Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+        };
+    let classic = ensure_starter_theme().ok();
+    let origin = match selected {
+        Some(path) => match load_theme(&path) {
+            Ok(theme) if theme.is_obsolete_studio_starter() => ThemeOrigin::ObsoleteStarter,
+            Ok(document) => {
+                return StartupTheme {
+                    origin: ThemeOrigin::Selected,
+                    path: Some(path),
+                    document,
+                }
+            }
+            Err(_) if matches!(path.try_exists(), Ok(false)) => ThemeOrigin::MissingFile,
+            Err(_) => ThemeOrigin::InvalidTheme,
+        },
+        None if fresh => ThemeOrigin::FreshProfile,
+        None => ThemeOrigin::UnsetPath,
+    };
+    crate::diagnose::log_lazy(|| format!("Classic startup fallback: {origin:?}"));
+    StartupTheme {
+        origin,
+        path: classic,
+        document: ThemeDocument::starter(),
+    }
 }
 
 pub fn ensure_starter_theme() -> Result<PathBuf, String> {

@@ -66,6 +66,33 @@ impl StudioApp {
                     if index > 0 {
                         setting_separator(ui);
                     }
+                    if descriptor.id == ProviderId::Antigravity {
+                        for (pool, title) in [
+                            (Pool::Gemini, "Antigravity (Gemini)"),
+                            (Pool::External, "Antigravity (Claude + GPT)"),
+                        ] {
+                            if matches!(pool, Pool::External) {
+                                setting_separator(ui);
+                            }
+                            setting_row_with_mark(
+                                ui,
+                                provider_mark_glyph(descriptor.id),
+                                title,
+                                language.text(descriptor.settings_description),
+                                |ui| {
+                                    let mut enabled = pool.enabled(&self.settings);
+                                    if Toggle::new(&mut enabled)
+                                        .labels(language.text("Enabled"), language.text("Disabled"))
+                                        .show(ui)
+                                        .changed()
+                                    {
+                                        changed |= pool.toggle(&mut self.settings);
+                                    }
+                                },
+                            );
+                        }
+                        continue;
+                    }
                     setting_row_with_mark(
                         ui,
                         provider_mark_glyph(descriptor.id),
@@ -232,6 +259,49 @@ impl StudioApp {
             self.page = Page::Studio;
         }
     }
+}
+
+#[derive(Clone, Copy)]
+enum Pool {
+    Gemini,
+    External,
+}
+
+impl Pool {
+    fn enabled(self, settings: &SettingsFile) -> bool {
+        match self {
+            Self::Gemini => settings.antigravity_gemini_enabled(),
+            Self::External => settings.antigravity_external_enabled(),
+        }
+    }
+
+    fn toggle(self, settings: &mut SettingsFile) -> bool {
+        let enabled = self.enabled(settings);
+        if enabled
+            && settings.enabled_providers().len() == 1
+            && !(settings.antigravity_gemini_enabled() && settings.antigravity_external_enabled())
+        {
+            return false;
+        }
+        match self {
+            Self::Gemini => settings.set_antigravity_gemini_enabled(!enabled),
+            Self::External => settings.set_antigravity_external_enabled(!enabled),
+        }
+        true
+    }
+}
+
+#[test]
+fn limits_icons_last_antigravity_pool_stays_enabled() {
+    let mut settings = SettingsFile::default();
+    assert!(Pool::Gemini.toggle(&mut settings));
+    assert!(settings.toggle_provider(ProviderId::Claude));
+    assert!(!Pool::Gemini.toggle(&mut settings));
+    assert!(Pool::External.toggle(&mut settings));
+    assert!(Pool::Gemini.toggle(&mut settings));
+    assert!(!Pool::External.toggle(&mut settings));
+    assert!(!settings.antigravity_gemini_enabled());
+    assert!(settings.antigravity_external_enabled());
 }
 
 fn account_settings(

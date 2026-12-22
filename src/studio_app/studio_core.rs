@@ -49,6 +49,10 @@ pub(super) fn save_edited_settings(
             current.use_windows_default_font = edited.use_windows_default_font;
         }
         for provider in crate::providers::ProviderId::ALL {
+            // The aggregate switch would enable both pools on the first edit.
+            if provider == crate::providers::ProviderId::Antigravity {
+                continue;
+            }
             if previous.provider_enabled(provider) != edited.provider_enabled(provider) {
                 current.set_provider_enabled(provider, edited.provider_enabled(provider));
             }
@@ -147,23 +151,9 @@ impl StudioApp {
             settings.language.as_deref().and_then(LanguageId::from_code),
         );
         configure_style(context, language);
-        let classic_theme_path = theme_engine::ensure_starter_theme().ok();
-        let configured_path = settings.active_theme_path.as_ref().map(PathBuf::from);
-        let configured_theme = configured_path
-            .as_deref()
-            .and_then(|path| theme_engine::load_theme(path).ok())
-            .filter(|theme| !theme.is_obsolete_studio_starter());
-        let (theme_path, mut theme) = configured_theme
-            .map(|theme| (configured_path, theme))
-            .unwrap_or_else(|| {
-                let path = classic_theme_path;
-                let theme = path
-                    .as_deref()
-                    .and_then(|path| theme_engine::load_theme(path).ok())
-                    .unwrap_or_else(ThemeDocument::starter);
-                (path, theme)
-            });
-        theme.prepare_runtime();
+        let startup = theme_engine::startup_theme(settings.active_theme_path.as_deref());
+        let theme_path = startup.path;
+        let theme = startup.document;
         let history_snapshot = theme.clone();
         let context_menu_path = context_menu::ensure_builtin_context_menus().ok();
         let context_menu = context_menu_path
