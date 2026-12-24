@@ -6,7 +6,11 @@
 
 **AI limits in your Windows taskbar**
 
-По-русски — Лимитик, лимиты нейросетей в панели задач
+**English** · [Русский](README.ru.md)
+
+[![Latest release](https://img.shields.io/github/v/release/egsok/limitik?style=for-the-badge&color=2c1a72)](https://github.com/egsok/limitik/releases/latest)
+![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20%7C%2011-452ba6?style=for-the-badge)
+[![License: MIT](https://img.shields.io/badge/License-MIT-e11b76?style=for-the-badge)](LICENSE)
 
 [**Download for Windows**](https://github.com/egsok/limitik/releases/latest) · [User guide](USER_GUIDE.md) · [What's new](CHANGELOG.md)
 
@@ -18,50 +22,41 @@ How much of your Claude week is left? When does the five-hour window reset?
 Limitik keeps the answer in the taskbar, so you don't have to open a settings
 page or type `/usage` in the middle of work.
 
-Each row is one limit: the service, the window (`5h`, `7d`), a bar, the percentage
-used and the time until it resets.
+## What you see
 
-## What it does
+Each row is one limit: the service, the window (`5h`, `7d`, `30d`), a bar, the percentage
+used and the time until it resets. This is the default theme, Icon Grid, in its three palettes:
 
-- **Seven services in one place.** Claude Code, Codex, Google Antigravity,
-  OpenCode Go, Cursor, Grok Build and GitHub Copilot. Turn on only the ones you use.
+![Icon Grid with sample data for Claude, Gemini, Codex, OpenCode, Cursor, Grok and Copilot in three palettes and on a light taskbar](.github/icon-grid.png)
+
+- **Seven services.** Claude Code, Codex, Google Antigravity, OpenCode Go, Cursor,
+  Grok Build and GitHub Copilot. Turn on only the ones you use.
 - **Several accounts** for Claude Code and Codex.
 - **Every monitor.** Each taskbar can have its own copy with its own position and scale.
 - **Used or remaining.** Count up from zero or down from the full allowance.
-- **Themes.** Pick a bundled one or draw your own in the visual Theme Studio.
-- **Updates on your terms.** Limitik tells you about a new version and installs it
-  only after you confirm. The signature is checked before the EXE is replaced.
-
-![Bundled themes with sample readings: Text Grid, Text Grid Cream, Text Grid Two Inks, Text Grid Mono, Three Rows and Pixel Hearts](.github/release-notes/themes-2.24.0.png)
+- **Your own look.** Pick another bundled theme or draw one in the visual Theme Studio.
 
 ## Installation
 
 You need Windows 10 or 11 and at least one supported service that is already signed in.
 
-1. Download `claude-code-usage-monitor.exe` from the
-   [latest release](https://github.com/egsok/limitik/releases/latest).
-2. Put it in a permanent folder, for example `%LOCALAPPDATA%\Programs\Limitik`.
-3. Start it. The widget appears in the taskbar.
-4. Right-click the widget or its tray icon, choose **Open Dashboard** and turn on
+1. Download `claude-code-usage-monitor.exe` from the [latest release](https://github.com/egsok/limitik/releases/latest).
+   The file keeps the app's former name so that existing copies can update.
+2. Put it in a permanent folder, for example `%LOCALAPPDATA%\Programs\Limitik`, and start it.
+3. Right-click the widget or its tray icon, choose **Open Dashboard** and turn on
    your services under **Settings → Providers**.
 
-To check the download, compare its hash with `SHA256SUMS.txt` from the same release:
+The EXE has no Windows publisher certificate, so SmartScreen may warn you on the first
+start. Before you choose **More info → Run anyway**, compare the file's hash with
+`SHA256SUMS.txt` from the same release:
 
 ```powershell
 Get-FileHash .\claude-code-usage-monitor.exe -Algorithm SHA256
 ```
 
-The file keeps its old name so that updates and startup entries from earlier
-versions continue to work. There is no WinGet package.
-
-### Updating
-
-From 2.23.7, click the version number in the dashboard and confirm. For an older
-version, close the app, keep a copy of the old EXE and put the new one at the same
-path under the same name. Your settings and themes stay. See [updates](docs/updater.md).
-
-Version 2 keeps its settings separately from version 1 and does not import them.
-If you still have version 1, let only one of them start with Windows.
+**Updates.** Limitik tells you about a new version and installs it only after you confirm.
+It checks the release signature before replacing the EXE and keeps the old file. Versions
+before 2.23.7 have to be [updated manually](docs/updater.md#manual-update-and-recovery).
 
 ## Provider setup
 
@@ -72,58 +67,12 @@ Limitik uses the sign-in you already have. It never asks for a password.
 | Claude Code | Sign in with the CLI or the Claude desktop app. Windows and WSL are both detected. |
 | Codex | Sign in to the Codex CLI. |
 | Google Antigravity | Sign in to Antigravity. |
-| Cursor | Sign in to Cursor. `CURSOR_SESSION_TOKEN` overrides the detected session. |
+| Cursor | Sign in to Cursor. |
 | Grok Build | Run `grok login`. |
 | GitHub Copilot | Sign in with the Copilot CLI (`copilot`, then `/login`) or `gh auth login`. |
-| OpenCode Go | Needs a workspace ID and a session cookie, see below. |
+| OpenCode Go | Add a workspace ID and a session cookie, [see how](USER_GUIDE.md#opencode-go). |
 
-Then enable the provider in **Settings → Providers**.
-
-<details>
-<summary><b>OpenCode Go</b>: workspace ID and cookie</summary>
-
-For OpenCode Go, set `OPENCODE_GO_WORKSPACE_ID` and `OPENCODE_GO_AUTH_COOKIE`, or create `%APPDATA%\opencode-go\config.json`:
-
-```json
-{
-  "workspaceId": "wrk_01...",
-  "authCookie": "__Host-console_session=your-session-cookie-value"
-}
-```
-
-The workspace ID is part of the OpenCode Go console URL: `https://opencode.ai/console/<workspaceId>/go`. Copy the `__Host-console_session` cookie from an authenticated `opencode.ai` browser session, including its name as shown above. A full Cookie header containing `__Host-console_session` or the legacy `auth` cookie is also accepted unchanged; no empty `auth=;` prefix is needed. Bare legacy `auth` cookie values remain supported. These formats work for both `authCookie` and `OPENCODE_GO_AUTH_COOKIE`. Set `OPENCODE_GO_CONFIG_FILE` to use a different config path. The monitor reads usage from the console JSON API using this workspace ID and cookie.
-
-The JSON file is plain text. Protect it like a browser session cookie.
-
-</details>
-
-<details>
-<summary><b>Grok Build</b>: where the reading comes from</summary>
-
-Grok Build usage comes from the session the CLI stores in `%USERPROFILE%\.grok\auth.json`, read through the same billing endpoint as the CLI's own `/usage` panel. Set `GROK_HOME` if the CLI keeps its home directory elsewhere. Only xAI sign-in entries are used; corporate identity-provider tokens and stored API keys are excluded. A bare `XAI_API_KEY` is not enough: the shared weekly allowance is only readable with a signed-in session. Grok reports one pool per billing period rather than a five-hour window, so the monitor shows it on the long-window row alongside the other providers, leaving the short-window row empty. On-demand spending replaces the pool on that row once any is used, as it already does for Claude Code and Codex.
-
-</details>
-
-<details>
-<summary><b>GitHub Copilot</b>: which login is used</summary>
-
-GitHub Copilot usage comes from `api.github.com/copilot_internal/user`, the endpoint Copilot's own editors and CLI read. The monitor uses the first GitHub login that endpoint accepts, in this order: the `COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, or `GITHUB_TOKEN` environment variable, the Copilot CLI login, then the GitHub CLI login, both read from Windows Credential Manager. Copilot spends one premium-request pool per calendar month, so the monitor shows it on the long-window row and leaves the short-window row empty. Metered chat and completion allowances, as on Copilot Free, are available to themes through `copilot.limits.chat` and `copilot.limits.completions`.
-
-</details>
-
-## Usage
-
-Most settings live in the dashboard: services, refresh interval, monitors, theme,
-language and startup with Windows. Open it from the widget menu or with a command:
-
-```powershell
-claude-code-usage-monitor --studio
-```
-
-New profiles start with **Icon Grid**. The [user guide](USER_GUIDE.md) explains
-[its rows and signs](USER_GUIDE.md#icon-grid),
-[how to make your own theme](USER_GUIDE.md#duplicate-and-customise-a-built-in-theme)
-and [used or remaining](USER_GUIDE.md#show-used-or-remaining-allowance).
+Environment variables and other details are in the [user guide](USER_GUIDE.md#provider-details).
 
 ## Data and privacy
 
@@ -144,43 +93,34 @@ Apart from the services, Limitik contacts GitHub to check for new versions.
 **Settings → Providers → Accounts**. An expired login is fixed by signing in again in
 the provider's app. Then press **Refresh now**.
 
-**Still not working.** Turn on logging in **Diagnostics**, repeat the problem and copy
-the log. From a terminal, the same is `claude-code-usage-monitor --diagnose`, which
-clears the previous log first.
+**Still not working.** Turn on logging in **Diagnostics**, repeat the problem, copy the log
+and open an [issue](https://github.com/egsok/limitik/issues). Remove account names and other
+personal details first. Report suspected vulnerabilities privately, as described in
+[SECURITY.md](SECURITY.md).
 
 | | |
 | --- | --- |
 | Log | `%TEMP%\claude-code-usage-monitor-hardened-upstream2.log` |
 | Settings | `%APPDATA%\ClaudeCodeUsageMonitorHardenedUpstream2\settings.json` |
 
-If the app crashes, it writes the reason to the same log even when logging is off.
-Remove account names and other personal details before you share a log. Report suspected
-vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
-
 ## Build from source
 
-Install [Rust via rustup](https://www.rust-lang.org/tools/install), then run:
+With [Rust](https://www.rust-lang.org/tools/install) and the Visual Studio C++ Build Tools installed:
 
 ```powershell
 cargo +1.95.0 build --release --locked
 ```
 
-The result is `target\release\claude-code-usage-monitor.exe`. It needs no separate
-Visual C++ Redistributable. See [CONTRIBUTING.md](CONTRIBUTING.md) for development
-setup, [dependency security](docs/dependency-security.md) for the CI checks and the
-[Code of Conduct](CODE_OF_CONDUCT.md).
-
-When upgrading Rust, change `rust-toolchain.toml`, `.github/workflows/release.yml`
-and `rust-version` in `Cargo.toml` together.
+The result is `target\release\claude-code-usage-monitor.exe`.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
 
 ## Origin
 
-Limitik is based on [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)
-by Code Zeno. It includes upstream v2.23.6 and selected fixes from v2.27.1. What this
-fork adds or does differently: passive polling, no agent launches, an independent widget
-on each monitor, signed updates and its own themes. Details are in the
-[integration notes](docs/UPSTREAM-V2.23-INTEGRATION.md). Up to 2.23.9 it was called
-Claude Code Usage Monitor — Hardened.
+Limitik grew out of [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)
+by Code Zeno. This fork adds an independent widget on each monitor, signed updates and
+its own themes, and it never launches agents or sends messages to read your usage.
+Up to 2.23.9 it was called Claude Code Usage Monitor — Hardened. Details are in the
+[integration notes](docs/UPSTREAM-V2.23-INTEGRATION.md).
 
 ## Author
 

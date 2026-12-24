@@ -42,6 +42,10 @@ See the [user guide](USER_GUIDE.md) for application behavior,
 [localization guide](src/localization/README.md) for translations, and
 [updater documentation](docs/updater.md) for update verification changes.
 
+When upgrading Rust, change `rust-toolchain.toml`, `.github/workflows/release.yml`
+and `rust-version` in `Cargo.toml` together. CI checks are described in
+[dependency security](docs/dependency-security.md).
+
 ## Checks
 
 For Rust changes, run the checks relevant to your change on Windows:
