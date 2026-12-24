@@ -73,34 +73,34 @@ impl StudioApp {
                 )
                 .on_hover_text(language.text("Delete..."))
                 .clicked();
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui
-                    .add_enabled(
-                        !read_only,
-                        singleline_text_edit(&mut self.context_menu.name).desired_width(170.0),
-                    )
-                    .changed()
-                {
-                    self.context_menu_dirty = true;
-                }
-                ui.label(language.text("Name"));
-                if ui
-                    .add_enabled(
-                        !read_only,
-                        singleline_text_edit(&mut self.context_menu.id).desired_width(145.0),
-                    )
-                    .changed()
-                {
-                    self.context_menu_dirty = true;
-                }
-                ui.label("ID");
-                if self.context_menu_dirty {
-                    ui.colored_label(
-                        crate::ui::theme::accent_soft(),
-                        language.text("Unsaved changes"),
-                    );
-                }
-            });
+        });
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(language.text("Name")).color(muted()));
+            if ui
+                .add_enabled(
+                    !read_only,
+                    singleline_text_edit(&mut self.context_menu.name).desired_width(200.0),
+                )
+                .changed()
+            {
+                self.context_menu_dirty = true;
+            }
+            ui.label(egui::RichText::new("ID").color(muted()));
+            if ui
+                .add_enabled(
+                    !read_only,
+                    singleline_text_edit(&mut self.context_menu.id).desired_width(200.0),
+                )
+                .changed()
+            {
+                self.context_menu_dirty = true;
+            }
+            if self.context_menu_dirty {
+                ui.colored_label(
+                    crate::ui::theme::accent_soft(),
+                    language.text("Unsaved changes"),
+                );
+            }
         });
 
         if let Some(path) = requested_path {

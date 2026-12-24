@@ -15,6 +15,10 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
 - Add a new app icon for the EXE, tray and dashboard.
 - Repaint the settings window, Theme Studio and dialogs in a violet palette.
   The preview canvas stays neutral. Show the Limitik mark beside the version.
+- Fix overlapping and clipped text in Settings, Theme Studio, Context Menus and
+  Diagnostics, and shrink the new and duplicate theme dialogs to their contents.
+- Translate the remaining Russian text in Settings, Diagnostics and most of
+  Theme Studio. The expression Builder is still partly in English.
 - Remove the experimental prefix from tray tooltips.
 - List third-party licenses and state that the project is independent.
 

@@ -4,7 +4,7 @@ use crate::ui::theme::{
     accent, logo_track, menu_hover, menu_text, muted, selected_menu_fill, GITHUB_MARK_GLYPH,
     WORDMARK_GLYPH,
 };
-use crate::ui::tokens::CONTROL_HEIGHT;
+use crate::ui::tokens::{CONTROL_HEIGHT, DEFAULT_MENU_WIDTH};
 
 pub(crate) const ITEM_HEIGHT: f32 = 36.0;
 
@@ -75,6 +75,31 @@ fn paint_product_mark(painter: &egui::Painter, origin: egui::Pos2) {
     }
 }
 
+const ITEM_TEXT_LEFT: f32 = 18.0;
+const ITEM_TEXT_RIGHT: f32 = 8.0;
+const ITEM_FONT_SIZE: f32 = 16.0;
+
+/// Sidebar width that fits every title in the current language.
+pub(crate) fn menu_width<const N: usize>(ui: &egui::Ui, titles: [&str; N]) -> f32 {
+    let widest = titles
+        .into_iter()
+        .map(|title| {
+            ui.painter()
+                .layout_no_wrap(
+                    title.to_owned(),
+                    egui::FontId::proportional(ITEM_FONT_SIZE),
+                    menu_text(),
+                )
+                .size()
+                .x
+        })
+        .fold(0.0, f32::max);
+    // The sidebar frame adds 8 points on each side.
+    (widest + ITEM_TEXT_LEFT + ITEM_TEXT_RIGHT + 16.0)
+        .ceil()
+        .max(DEFAULT_MENU_WIDTH)
+}
+
 pub(crate) fn navigation_item(ui: &mut egui::Ui, selected: bool, title: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(
         egui::vec2(ui.available_width(), ITEM_HEIGHT),
@@ -98,10 +123,10 @@ pub(crate) fn navigation_item(ui: &mut egui::Ui, selected: bool, title: &str) ->
             .rect_filled(rect, 4.0, accent());
     }
     ui.painter().text(
-        egui::pos2(rect.left() + 18.0, rect.center().y),
+        egui::pos2(rect.left() + ITEM_TEXT_LEFT, rect.center().y),
         egui::Align2::LEFT_CENTER,
         title,
-        egui::FontId::proportional(16.0),
+        egui::FontId::proportional(ITEM_FONT_SIZE),
         menu_text(),
     );
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -177,6 +202,22 @@ mod tests {
             output.textures_delta.clear();
         }
         assert_eq!(opened, [url]);
+    }
+
+    #[test]
+    fn sidebar_widens_for_long_titles_only() {
+        let context = egui::Context::default();
+        crate::ui::theme::configure_style(
+            &context,
+            crate::localization::LanguageId::from_code("ru").unwrap(),
+        );
+        let mut widths = [0.0; 2];
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            widths = ["Settings", "Контекстные меню"].map(|title| menu_width(ui, [title]));
+        });
+        output.textures_delta.clear();
+        assert_eq!(widths[0], DEFAULT_MENU_WIDTH);
+        assert!(widths[1] > DEFAULT_MENU_WIDTH);
     }
 
     /// Check that the footer's size resolves to a real glyph as well.

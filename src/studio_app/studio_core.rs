@@ -101,6 +101,16 @@ fn clock_refresh_delay(interval: Duration) -> Duration {
     Duration::from_millis((interval_ms - elapsed_ms % interval_ms) as u64)
 }
 
+/// One row of right-aligned buttons. A bare right-to-left layout would take all
+/// remaining height and stretch a dialog that sizes itself to its contents.
+fn dialog_buttons(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
+    ui.allocate_ui_with_layout(
+        egui::vec2(ui.available_width(), CONTROL_HEIGHT),
+        egui::Layout::right_to_left(egui::Align::Center),
+        body,
+    );
+}
+
 impl StudioApp {
     pub(super) fn language(&self) -> LanguageId {
         localization::resolve_language(
@@ -746,7 +756,7 @@ impl StudioApp {
                 let enter =
                     response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
                 ui.add_space(8.0);
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                dialog_buttons(ui, |ui| {
                     if ui
                         .add_enabled(
                             !name.trim().is_empty(),
@@ -790,7 +800,7 @@ impl StudioApp {
             let enter =
                 response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter));
             ui.add_space(8.0);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            dialog_buttons(ui, |ui| {
                 if ui
                     .add_enabled(
                         !name.trim().is_empty(),
@@ -1069,12 +1079,23 @@ impl StudioApp {
 
         let language = self.language();
         let full_height = ui.available_height();
+        let menu_width = crate::ui::components::navigation::menu_width(
+            ui,
+            [
+                "Settings",
+                "Theme Studio",
+                "Context Menus",
+                "Assets",
+                "Diagnostics",
+            ]
+            .map(|title| language.text(title)),
+        );
         ui.horizontal(|ui| {
             ui.allocate_ui_with_layout(
-                egui::vec2(DEFAULT_MENU_WIDTH, full_height),
+                egui::vec2(menu_width, full_height),
                 egui::Layout::top_down(egui::Align::Min),
                 |ui| {
-                    ui.set_width(DEFAULT_MENU_WIDTH);
+                    ui.set_width(menu_width);
                     ui.set_min_height(full_height);
                     ui.painter().rect_filled(ui.max_rect(), 0.0, menu_surface());
                     egui::Frame::new()
@@ -1085,7 +1106,7 @@ impl StudioApp {
                             bottom: 4,
                         })
                         .show(ui, |ui| {
-                            ui.set_width(DEFAULT_MENU_WIDTH - 16.0);
+                            ui.set_width(menu_width - 16.0);
                             nav(
                                 ui,
                                 &mut self.page,

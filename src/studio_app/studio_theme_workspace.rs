@@ -104,17 +104,24 @@ impl StudioApp {
             {
                 self.redo_theme();
             }
-            if !read_only {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let changed = Toggle::new(&mut self.live_apply)
-                        .labels(language.text("Enabled"), language.text("Disabled"))
-                        .show(ui)
-                        .changed();
-                    save_after_enabling_live_apply = changed && self.live_apply && self.dirty;
-                    ui.label(language.text("Live apply"));
-                });
-            }
         });
+        // Its own row: long translations do not fit beside the toolbar.
+        if !read_only {
+            ui.horizontal(|ui| {
+                ui.label(egui::RichText::new(language.text("Live apply")).color(muted()));
+                let changed = Toggle::new(&mut self.live_apply)
+                    .labels(language.text("Enabled"), language.text("Disabled"))
+                    .show(ui)
+                    .changed();
+                save_after_enabling_live_apply = changed && self.live_apply && self.dirty;
+                if self.dirty {
+                    ui.colored_label(
+                        crate::ui::theme::accent_soft(),
+                        language.text("Unsaved changes"),
+                    );
+                }
+            });
+        }
         if save_after_enabling_live_apply {
             let _ = self.save_theme();
         }
@@ -867,14 +874,6 @@ impl StudioApp {
             ) {
                 self.preview_pan = egui::Vec2::ZERO;
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if self.dirty {
-                    ui.colored_label(
-                        crate::ui::theme::accent_soft(),
-                        language.text("Unsaved changes"),
-                    );
-                }
-            });
         });
         let surface_index = match self.selection {
             Selection::Surface(index) | Selection::Object(index, _) => {

@@ -83,7 +83,7 @@ use crate::ui::components::tree_row::{
 use crate::ui::theme::{accent, configure_style, menu_surface, muted, provider_mark_glyph};
 use crate::ui::tokens::{
     CANVAS_ZOOM_LEVELS, CONTROL_HEIGHT, DEFAULT_DASHBOARD_HEIGHT, DEFAULT_DASHBOARD_WIDTH,
-    DEFAULT_INSPECTOR_WIDTH, DEFAULT_MENU_WIDTH, DEFAULT_SCENE_WIDTH,
+    DEFAULT_INSPECTOR_WIDTH, DEFAULT_SCENE_WIDTH,
 };
 
 const DEFAULT_LIVE_APPLY: bool = false;

@@ -109,8 +109,29 @@ fn setting_row_inner(
     control: impl FnOnce(&mut egui::Ui),
 ) {
     let row_width = ui.available_width();
-    let (row_rect, _) = ui.allocate_exact_size(egui::vec2(row_width, 62.0), egui::Sense::hover());
     let control_width = row_width.min(control_width);
+    // A long description wraps, so let the row grow instead of clipping it.
+    let mark_width = mark.map_or(0.0, |_| SETTING_MARK_SIZE + SETTING_MARK_GAP);
+    let text_width = (row_width - control_width - 16.0 - mark_width).max(1.0);
+    let text_height = |text: &str, size: f32| {
+        ui.painter()
+            .layout(
+                text.to_owned(),
+                egui::FontId::proportional(size),
+                muted(),
+                text_width,
+            )
+            .size()
+            .y
+    };
+    let row_height = (8.0
+        + text_height(title, 16.0)
+        + ui.spacing().item_spacing.y
+        + text_height(detail, 14.0)
+        + 6.0)
+        .max(62.0);
+    let (row_rect, _) =
+        ui.allocate_exact_size(egui::vec2(row_width, row_height), egui::Sense::hover());
     let control_rect = egui::Rect::from_min_max(
         egui::pos2(row_rect.right() - control_width, row_rect.top()),
         row_rect.max,
@@ -200,4 +221,30 @@ pub(crate) fn available_control_width(ui: &egui::Ui) -> f32 {
 
 pub(crate) fn control_width(available_width: f32) -> f32 {
     available_width.clamp(1.0, INSPECTOR_CONTROL_MAX_WIDTH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Descriptions wrap in narrow windows and long translations; the row must
+    /// grow with them, while ordinary rows keep their usual height.
+    #[test]
+    fn setting_row_grows_instead_of_clipping_a_long_description() {
+        let context = egui::Context::default();
+        crate::ui::theme::configure_style(&context, crate::localization::LanguageId::English);
+        let mut heights = [0.0; 2];
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            ui.set_width(800.0);
+            let long = "A description that wraps ".repeat(12);
+            for (height, detail) in heights.iter_mut().zip(["Short", long.as_str()]) {
+                let top = ui.cursor().top();
+                setting_row(ui, "Title", detail, |_| {});
+                *height = ui.cursor().top() - top - ui.spacing().item_spacing.y;
+            }
+        });
+        output.textures_delta.clear();
+        assert_eq!(heights[0], 62.0);
+        assert!(heights[1] > 90.0, "long row is {}", heights[1]);
+    }
 }

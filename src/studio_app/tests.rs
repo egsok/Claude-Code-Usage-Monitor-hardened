@@ -1836,6 +1836,7 @@ fn version_text_and_trailing_icon_share_one_update_button() {
             use crate::ui::components::navigation::{
                 FOOTER_TEXT_LEFT, GITHUB_LINK_SIZE, VERSION_PADDING,
             };
+            use crate::ui::tokens::DEFAULT_MENU_WIDTH;
             let footer_space =
                 DEFAULT_MENU_WIDTH - 16.0 - GITHUB_LINK_SIZE - (FOOTER_TEXT_LEFT - VERSION_PADDING);
             assert!(

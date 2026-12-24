@@ -369,7 +369,7 @@ fn account_settings(
             ui.push_id(profile.id.clone(), |ui| {
                 ui.separator();
                 ui.horizontal(|ui| {
-                    changed |= ui.checkbox(&mut profile.enabled, language.text("Monitor")).changed();
+                    changed |= ui.checkbox(&mut profile.enabled, language.text("Monitor account")).changed();
                     let name = ui.add(crate::ui::components::text_field::singleline(&mut profile.name)
                         .desired_width(220.0).hint_text(language.text("Account name")));
                     changed |= name.lost_focus();
