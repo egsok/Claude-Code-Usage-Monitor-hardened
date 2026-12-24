@@ -177,8 +177,12 @@ a custom theme must include layers for the providers you want to display.
 
 The setting saves automatically. The default theme and Compact Fluent Quad
 support both directions. Custom themes need to support this setting too; a
-theme that always displays consumed usage may stay unchanged. See the
-[theme binding notes](README.md#usage) if you are editing usage expressions.
+theme that always displays consumed usage may stay unchanged.
+
+To support the setting in your own theme, use `.display` bindings, including
+`{claude.session.display:usage_line}` and `{claude.session.display:usage_badge}`.
+Existing `.percentage`, `.remaining`, and unsuffixed usage summaries keep their
+meaning. Warning thresholds should continue to use `.percentage`.
 
 ## Claude extra limits in custom themes
 
