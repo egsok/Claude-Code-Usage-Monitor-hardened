@@ -2246,3 +2246,100 @@ fn local_taskbar_lock_edits_survive_sync_before_save() {
         assert_eq!(app.settings.lock_taskbar, saved);
     }
 }
+
+/// Closes the window, clicks each answer in turn and reports whether it closed.
+fn close_and_answer(app: &mut StudioApp, context: &egui::Context, answers: &[&str]) -> bool {
+    let mut frame = |events: Vec<egui::Event>, close: bool| {
+        let mut input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(DEFAULT_DASHBOARD_WIDTH, DEFAULT_DASHBOARD_HEIGHT),
+            )),
+            events,
+            ..Default::default()
+        };
+        if close {
+            let viewport = input.viewports.entry(egui::ViewportId::ROOT).or_default();
+            viewport.events.push(egui::ViewportEvent::Close);
+        }
+        let mut output = context.run_ui(input, |ui| app.draw(ui));
+        output.textures_delta.clear();
+        output
+    };
+    let sent = |output: &egui::FullOutput, command: egui::ViewportCommand| {
+        output
+            .viewport_output
+            .values()
+            .any(|viewport| viewport.commands.contains(&command))
+    };
+    let mut closed = false;
+    let first = frame(vec![], true);
+    assert!(sent(&first, egui::ViewportCommand::CancelClose));
+    for answer in answers {
+        frame(vec![], false);
+        let shown = frame(vec![], false);
+        let pos = shown
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::epaint::Shape::Text(text) if text.galley.job.text == *answer => {
+                    Some(text.pos + text.galley.size() / 2.)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing answer: {answer}"));
+        let mut events = vec![egui::Event::PointerMoved(pos)];
+        for pressed in [true, false] {
+            events.push(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        closed = sent(&frame(events, false), egui::ViewportCommand::Close);
+    }
+    closed
+}
+
+fn app_with_unsaved_menu(context: &egui::Context) -> StudioApp {
+    let mut app = StudioApp::new_with_context(context, 0, Page::Settings);
+    app.settings = app_settings::update_settings(|s| s.language = Some("en".into())).unwrap();
+    app.context_menu = context_menu::ContextMenuDocument::blank("My menu");
+    app.context_menu_path = None;
+    app.context_menu_dirty = true;
+    app
+}
+
+#[test]
+fn closing_saves_an_unsaved_context_menu_when_asked() {
+    let context = egui::Context::default();
+    let mut app = app_with_unsaved_menu(&context);
+    assert!(close_and_answer(&mut app, &context, &["Save and continue"]));
+    assert!(!app.context_menu_dirty);
+    let saved = context_menu::load_context_menu(app.context_menu_path.as_deref().unwrap());
+    assert_eq!(saved.unwrap().name, "My menu");
+}
+
+#[test]
+fn cancelling_close_keeps_the_unsaved_context_menu() {
+    let context = egui::Context::default();
+    let mut app = app_with_unsaved_menu(&context);
+    assert!(!close_and_answer(&mut app, &context, &["Cancel"]));
+    assert!(app.context_menu_dirty);
+    assert_eq!(app.context_menu.name, "My menu");
+}
+
+#[test]
+fn discarding_a_theme_on_close_still_asks_about_the_context_menu() {
+    let context = egui::Context::default();
+    let mut app = app_with_unsaved_menu(&context);
+    app.dirty = true;
+    assert!(!close_and_answer(&mut app, &context, &["Discard changes"]));
+    assert!(!app.dirty);
+    assert!(app.context_menu_dirty);
+    assert_eq!(
+        app.pending_unsaved_action,
+        Some(PendingUnsavedAction::Close)
+    );
+}

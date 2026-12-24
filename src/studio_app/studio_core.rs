@@ -671,6 +671,10 @@ impl StudioApp {
         context: &egui::Context,
     ) {
         match action {
+            // The theme is settled first, then the menu gets its own question.
+            PendingUnsavedAction::Close if self.context_menu_dirty => {
+                self.pending_unsaved_action = Some(PendingUnsavedAction::Close);
+            }
             PendingUnsavedAction::Close => {
                 context.send_viewport_cmd(egui::ViewportCommand::Close);
             }
@@ -686,6 +690,12 @@ impl StudioApp {
             return;
         };
         let language = self.language();
+        let about_menu = !self.dirty && self.context_menu_dirty;
+        let name = if about_menu {
+            &self.context_menu.name
+        } else {
+            &self.theme.name
+        };
         let mut choice = 0;
         let dialog_height = if self.theme_error.is_some() {
             124.0
@@ -702,7 +712,7 @@ impl StudioApp {
             ui.label(
                 egui::RichText::new(format!(
                     "{} {}",
-                    self.theme.name,
+                    name,
                     language.text("has been changed, what would you like to do?")
                 ))
                 .size(17.0),
@@ -726,10 +736,24 @@ impl StudioApp {
         });
 
         match choice {
-            1 if self.save_theme() => self.continue_unsaved_action(action, context),
-            1 => self.pending_unsaved_action = Some(action),
+            1 => {
+                let saved = if about_menu {
+                    self.save_context_menu()
+                } else {
+                    self.save_theme()
+                };
+                if saved {
+                    self.continue_unsaved_action(action, context);
+                } else {
+                    self.pending_unsaved_action = Some(action);
+                }
+            }
             2 => {
-                self.dirty = false;
+                if about_menu {
+                    self.context_menu_dirty = false;
+                } else {
+                    self.dirty = false;
+                }
                 self.theme_error = None;
                 self.continue_unsaved_action(action, context);
             }

@@ -752,7 +752,9 @@ impl StudioApp {
             self.settings.dashboard_height = Some(size.y);
         }
         let close_requested = ui.ctx().input(|input| input.viewport().close_requested());
-        if close_requested && (self.dirty || self.pending_unsaved_action.is_some()) {
+        if close_requested
+            && (self.dirty || self.context_menu_dirty || self.pending_unsaved_action.is_some())
+        {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if self.pending_unsaved_action.is_none() {

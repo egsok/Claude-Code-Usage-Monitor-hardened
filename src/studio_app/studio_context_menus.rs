@@ -169,40 +169,52 @@ impl StudioApp {
         // the document dirty; saving earlier would immediately re-lock the menu
         // selector even though the user had just saved.
         if save {
-            let duplicate_id = descriptors.iter().any(|descriptor| {
+            self.save_context_menu();
+        }
+    }
+
+    pub(super) fn save_context_menu(&mut self) -> bool {
+        let language = self.language();
+        let duplicate_id = context_menu::list_context_menus()
+            .unwrap_or_default()
+            .iter()
+            .any(|descriptor| {
                 descriptor
                     .id
                     .eq_ignore_ascii_case(self.context_menu.id.trim())
                     && self.context_menu_path.as_deref() != Some(descriptor.path.as_path())
             });
-            if duplicate_id {
-                self.theme_error = Some(format!(
-                    "{} '{}'",
-                    language.text("Another context menu already uses the ID"),
-                    self.context_menu.id
-                ));
-            } else {
-                let previous_path = self.context_menu_path.clone();
-                match context_menu::save_context_menu(&self.context_menu) {
-                    Ok(path) => {
-                        if let Some(previous) = previous_path.as_deref() {
-                            if previous != path {
-                                if let Err(error) = context_menu::delete_context_menu(previous) {
-                                    self.theme_error = Some(format!(
-                                        "{}: {error}",
-                                        language.text(
-                                            "The menu was saved, but its old file could not be removed"
-                                        )
-                                    ));
-                                }
-                            }
+        if duplicate_id {
+            self.theme_error = Some(format!(
+                "{} '{}'",
+                language.text("Another context menu already uses the ID"),
+                self.context_menu.id
+            ));
+            return false;
+        }
+        let previous_path = self.context_menu_path.clone();
+        match context_menu::save_context_menu(&self.context_menu) {
+            Ok(path) => {
+                if let Some(previous) = previous_path.as_deref() {
+                    if previous != path {
+                        if let Err(error) = context_menu::delete_context_menu(previous) {
+                            self.theme_error = Some(format!(
+                                "{}: {error}",
+                                language.text(
+                                    "The menu was saved, but its old file could not be removed"
+                                )
+                            ));
                         }
-                        self.context_menu_path = Some(path);
-                        self.context_menu_dirty = false;
-                        self.notify_owner();
                     }
-                    Err(error) => self.theme_error = Some(error),
                 }
+                self.context_menu_path = Some(path);
+                self.context_menu_dirty = false;
+                self.notify_owner();
+                true
+            }
+            Err(error) => {
+                self.theme_error = Some(error);
+                false
             }
         }
     }
