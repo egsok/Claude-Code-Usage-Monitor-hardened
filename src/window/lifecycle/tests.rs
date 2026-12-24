@@ -270,3 +270,26 @@ unsafe fn test_desktop_host() -> HWND {
     let _ = SetThreadDpiAwarenessContext(previous);
     host
 }
+
+#[test]
+fn messages_open_above_the_dashboard_window() {
+    let title = format!("Limitik message test {}", std::process::id());
+    let message_title = title.clone();
+    let worker = std::thread::spawn(move || {
+        show_info_message(HWND::default(), &message_title, "test");
+    });
+    let title = native_interop::wide_str(&title);
+    let mut message = None;
+    for _ in 0..250 {
+        std::thread::sleep(Duration::from_millis(20));
+        message = unsafe { FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) }.ok();
+        if message.is_some_and(|hwnd| unsafe { IsWindowVisible(hwnd) }.as_bool()) {
+            break;
+        }
+    }
+    let message = message.expect("message window");
+    let style = unsafe { GetWindowLongW(message, GWL_EXSTYLE) } as u32;
+    unsafe { PostMessageW(Some(message), WM_CLOSE, WPARAM(0), LPARAM(0)) }.unwrap();
+    worker.join().unwrap();
+    assert_ne!(style & WS_EX_TOPMOST.0, 0);
+}

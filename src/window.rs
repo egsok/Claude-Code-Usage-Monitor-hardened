@@ -215,7 +215,7 @@ fn perform_update_action(hwnd: HWND) {
             Some(hwnd),
             PCWSTR(question.as_ptr()),
             PCWSTR(title.as_ptr()),
-            MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION,
+            MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MESSAGE_IN_FRONT,
         )
     };
     if answer != IDYES {
@@ -1575,6 +1575,11 @@ fn set_window_title(hwnd: HWND, strings: Strings) {
     }
 }
 
+/// The dashboard is a separate process, so a message owned by the monitor
+/// would otherwise open behind the dashboard window that asked for it.
+/// MB_TOPMOST alone does not make the message topmost on Windows 11.
+const MESSAGE_IN_FRONT: MESSAGEBOX_STYLE = MESSAGEBOX_STYLE(MB_SYSTEMMODAL.0 | MB_SETFOREGROUND.0);
+
 fn show_info_message(hwnd: HWND, title: &str, message: &str) {
     unsafe {
         let title_wide = native_interop::wide_str(title);
@@ -1583,7 +1588,7 @@ fn show_info_message(hwnd: HWND, title: &str, message: &str) {
             Some(hwnd),
             PCWSTR::from_raw(message_wide.as_ptr()),
             PCWSTR::from_raw(title_wide.as_ptr()),
-            MB_OK | MB_ICONINFORMATION,
+            MB_OK | MB_ICONINFORMATION | MESSAGE_IN_FRONT,
         );
     }
 }
@@ -1596,7 +1601,7 @@ fn show_error_message(hwnd: HWND, title: &str, message: &str) {
             Some(hwnd),
             PCWSTR::from_raw(message_wide.as_ptr()),
             PCWSTR::from_raw(title_wide.as_ptr()),
-            MB_OK | MB_ICONERROR,
+            MB_OK | MB_ICONERROR | MESSAGE_IN_FRONT,
         );
     }
 }

@@ -21,6 +21,7 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
   Theme Studio. The expression Builder is still partly in English.
 - Connect a dashboard opened with `--studio` to the running monitor, so checking
   for updates works there too. Show errors in calm text with a magenta icon.
+- Show update messages in front of the dashboard instead of behind it.
 - Add a link to the author's Telegram channel to the dashboard.
 - Remove the experimental prefix from tray tooltips.
 - List third-party licenses and state that the project is independent.
