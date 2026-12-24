@@ -11,7 +11,8 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
 - Keep Claude in Icon Grid when its login changes during a refresh. The rows show
   `--` instead of disappearing, and never the previous login's figures.
 - Ask Claude again once, three seconds after such a change, instead of waiting for
-  the next refresh. There is no early retry after HTTP 429 or a server error.
+  the next refresh. There is no early retry after HTTP 429, a server error
+  or any response with `Retry-After`.
 
 ## [2.24.0] - 2026-12-24
 

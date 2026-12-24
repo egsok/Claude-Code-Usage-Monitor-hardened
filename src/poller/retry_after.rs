@@ -1,3 +1,4 @@
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime};
@@ -26,6 +27,31 @@ impl Cooldown {
 #[derive(Default)]
 struct RetryAfter {
     cooldowns: Mutex<HashMap<[u8; 32], Cooldown>>,
+}
+
+thread_local! {
+    static PAUSE_REQUESTED: Cell<bool> = const { Cell::new(false) };
+}
+
+fn requested_delay(response: &HttpResponse) -> Option<Duration> {
+    response
+        .headers()
+        .get(ureq::http::header::RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| parse_retry_after(value, SystemTime::now()))
+        .filter(|delay| !delay.is_zero())
+}
+
+pub(super) fn note_requested_pause(response: &HttpResponse) {
+    if requested_delay(response).is_some() {
+        PAUSE_REQUESTED.set(true);
+    }
+}
+
+/// Whether any response on this thread asked for a pause since the last call,
+/// whatever its status. Polling and its requests share one thread.
+pub(super) fn take_requested_pause() -> bool {
+    PAUSE_REQUESTED.take()
 }
 
 fn shared() -> &'static RetryAfter {
@@ -89,15 +115,10 @@ impl RetryAfter {
         }
 
         let response = send(request)?;
+        note_requested_pause(&response);
         let status = response.status();
         if status.as_u16() == 429 || status.is_server_error() {
-            if let Some(delay) = response
-                .headers()
-                .get(ureq::http::header::RETRY_AFTER)
-                .and_then(|value| value.to_str().ok())
-                .and_then(|value| parse_retry_after(value, SystemTime::now()))
-                .filter(|delay| !delay.is_zero())
-            {
+            if let Some(delay) = requested_delay(&response) {
                 let received = Instant::now();
                 let mut cooldowns = self.cooldowns.lock().unwrap_or_else(|e| e.into_inner());
                 let cooldown = cooldowns.entry(key).or_insert(Cooldown {
@@ -260,6 +281,26 @@ mod tests {
                 .handle(request("second"), |_| Ok(response(200, None)))
                 .is_ok());
             assert!(state.retry_delay_ms(30_000, started, Instant::now()) > 119_000);
+        }
+    }
+
+    #[test]
+    fn a_requested_pause_is_noted_for_any_status_and_only_once() {
+        take_requested_pause();
+        for (status, header, expected) in [
+            (200, None, false),
+            (401, None, false),
+            (403, Some("0"), false),
+            (200, Some("120"), true),
+            (401, Some("120"), true),
+            (403, Some("120"), true),
+            (429, Some("120"), true),
+        ] {
+            RetryAfter::default()
+                .handle(request("first"), |_| Ok(response(status, header)))
+                .unwrap();
+            assert_eq!(take_requested_pause(), expected, "HTTP {status} {header:?}");
+            assert!(!take_requested_pause());
         }
     }
 

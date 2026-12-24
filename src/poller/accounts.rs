@@ -4,7 +4,7 @@ use crate::models::AccountUsage;
 use std::path::PathBuf;
 
 /// Lets the provider finish replacing its login before the single retry.
-const ROTATION_RETRY_DELAY: Duration = Duration::from_millis(if cfg!(test) { 250 } else { 3_000 });
+const ROTATION_RETRY_DELAY: Duration = Duration::from_secs(3);
 
 #[derive(Clone)]
 struct Target {
@@ -92,6 +92,7 @@ pub(super) fn poll_accounts(
             },
             None => poll_provider(provider),
         },
+        || std::thread::sleep(ROTATION_RETRY_DELAY),
         on_progress,
     )
 }
@@ -119,7 +120,7 @@ fn poll_accounts_with_history<F>(
 where
     F: Fn(ProviderId, Option<&std::path::Path>) -> Result<UsageData, PollError> + Sync,
 {
-    poll_accounts_with_progress(enabled, settings, previous, force, poll, |_| {})
+    poll_accounts_with_progress(enabled, settings, previous, force, poll, || {}, |_| {})
 }
 
 fn poll_accounts_with_progress<F>(
@@ -128,6 +129,7 @@ fn poll_accounts_with_progress<F>(
     previous: Option<&AppUsageData>,
     force: bool,
     poll: F,
+    rotation_pause: impl Fn() + Sync,
     mut on_progress: impl FnMut(AppUsageData),
 ) -> Result<AppUsageData, PollFailure>
 where
@@ -168,6 +170,7 @@ where
             let groups = &groups;
             let next = &next;
             let poll = &poll;
+            let rotation_pause = &rotation_pause;
             scope.spawn(move || loop {
                 let index = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 let Some(group) = groups.get(index) else {
@@ -202,6 +205,7 @@ where
                 let attempts = if paused_error.is_some() { 0 } else { 2 };
                 let mut rotated = false;
                 for attempt in 1..=attempts {
+                    retry_after::take_requested_pause();
                     result = match &target.path {
                         Err(_) => Err(PollError::NoCredentials),
                         Ok(path) => poll(target.provider, path.as_deref()).map(stamp_success),
@@ -212,10 +216,11 @@ where
                     }
                     // Server pauses are tracked per token. A new token must not
                     // ask again early, so leave this retry to the next cycle.
-                    let server_pause = matches!(
-                        result,
-                        Err(error @ PollError::HttpStatus(_)) if error.is_transient()
-                    );
+                    let server_pause = retry_after::take_requested_pause()
+                        || matches!(
+                            result,
+                            Err(error @ PollError::HttpStatus(_)) if error.is_transient()
+                        );
                     // Never associate a response (or a stale reading) with
                     // replaced credentials.
                     signature = current_signature;
@@ -229,7 +234,7 @@ where
                         for target in group {
                             let _ = sender.send((index, target.clone(), signature.clone(), None));
                         }
-                        std::thread::sleep(ROTATION_RETRY_DELAY);
+                        rotation_pause();
                         signature = target.signature();
                     }
                 }
@@ -422,6 +427,7 @@ mod tests {
                 }
                 Ok(usage(42.0))
             },
+            || {},
             |update| {
                 let provider = update.accounts[0].provider;
                 order.push(provider);
@@ -1000,6 +1006,8 @@ mod tests {
                     Ok(usage(80.0))
                 }
             },
+            // A login written in several steps must not use up the retry.
+            || rotate(&path, 5),
             |update| {
                 visible = merge_poll_progress(update, &visible, &settings);
                 assert_eq!(visible.accounts.len(), 1, "the account must stay listed");
@@ -1010,10 +1018,6 @@ mod tests {
                         .get(ProviderId::Claude)
                         .map(|usage| usage.session.percentage),
                 );
-                if shown.len() == 1 {
-                    // A login written in several steps must not use up the retry.
-                    rotate(&path, 5);
-                }
             },
         )
         .unwrap();
@@ -1069,6 +1073,25 @@ mod tests {
             // used to ask again before the pause is over.
             assert_eq!(calls.load(Ordering::SeqCst), 1, "HTTP {status}");
             assert_eq!(data.accounts[0].error, Some(PollError::RequestFailed));
+        }
+        // The header counts with any status; without it a rejected old token
+        // must not delay the new one.
+        for (header, expected) in [(Some("120"), 1), (None, 2)] {
+            let (_directory, path, settings) = rotation_fixture();
+            let calls = AtomicUsize::new(0);
+            poll_accounts_with(ProviderSet::default(), &settings, |_, _| {
+                rotate(&path, calls.fetch_add(1, Ordering::SeqCst));
+                let mut response = ureq::http::Response::builder().status(403);
+                if let Some(value) = header {
+                    response = response.header("Retry-After", value);
+                }
+                retry_after::note_requested_pause(
+                    &response.body(ureq::Body::builder().data("{}")).unwrap(),
+                );
+                Err(PollError::HttpStatus(403))
+            })
+            .unwrap();
+            assert_eq!(calls.load(Ordering::SeqCst), expected, "{header:?}");
         }
         // The new login's own pause is reported and ends the cycle.
         let (_directory, path, settings) = rotation_fixture();
