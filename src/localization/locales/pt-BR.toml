@@ -5,7 +5,7 @@ order = 10
 update_via_winget = "Atualizar via WinGet"
 
 [strings]
-window_title = "Monitor de Uso do Claude Code"
+window_title = "Limitik"
 refresh = "Atualizar"
 update_frequency = "Frequência de Atualização"
 one_minute = "1 Minuto"

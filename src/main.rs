@@ -67,7 +67,7 @@ fn main() {
                     MessageBoxW(
                         None,
                         PCWSTR(message.as_ptr()),
-                        w!("Hardened v2 experiment: import failed"),
+                        w!("Limitik: import failed"),
                         MB_OK | MB_ICONERROR,
                     );
                 }

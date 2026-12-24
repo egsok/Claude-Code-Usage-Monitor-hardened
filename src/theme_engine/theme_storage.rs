@@ -503,6 +503,7 @@ pub fn ensure_starter_theme() -> Result<PathBuf, String> {
         }
     }
     ensure_bundled_editable_themes(&directory, &assets_directory())?;
+    rename_stock_themes(&directory, &assets_directory())?;
     for removed_id in REMOVED_BUILTIN_THEME_IDS {
         let path = directory.join(format!("{removed_id}.json"));
         match std::fs::remove_file(path) {
@@ -524,7 +525,7 @@ pub(super) fn ensure_bundled_editable_themes(
             continue;
         }
         std::fs::create_dir_all(directory).map_err(|error| error.to_string())?;
-        if *expected_id == MINECRAFT_THEME_ID {
+        if *expected_id == PIXEL_HEARTS_THEME_ID {
             std::fs::create_dir_all(asset_directory).map_err(|error| error.to_string())?;
             for (file_name, source) in BUNDLED_THEME_ASSETS {
                 let path = asset_directory.join(file_name);
@@ -573,8 +574,110 @@ pub(super) fn ensure_bundled_editable_themes(
     Ok(())
 }
 
+/// Editable copies keep the name they were installed with. Give the ones the
+/// user never renamed their Limitik names once; ids, files and edits stay.
+pub(super) fn rename_stock_themes(directory: &Path, asset_directory: &Path) -> Result<(), String> {
+    const RENAMES: &[(&str, &str, &str)] = &[
+        ("hardened-duo", "Hardened Duo", "Text Grid"),
+        (
+            "nnv-cream-native-hues",
+            "ННВ · Крем и цвета",
+            "Text Grid Cream",
+        ),
+        (
+            "nnv-muted-two-inks",
+            "ННВ · Две краски вполголоса",
+            "Text Grid Two Inks",
+        ),
+        (
+            "nnv-cream-mono",
+            "ННВ · Крем с одной меткой",
+            "Text Grid Mono",
+        ),
+        (
+            HARDENED_COMPACT_THEME_ID,
+            "Hardened Compact · 3 rows",
+            "Three Rows",
+        ),
+        (PIXEL_HEARTS_THEME_ID, "Minecraft (Codex)", "Pixel Hearts"),
+    ];
+    let marker = directory.join(".limitik-theme-names");
+    if marker.exists() {
+        return Ok(());
+    }
+    for (id, old, new) in RENAMES {
+        let path = directory.join(format!("{id}.json"));
+        let Ok(source) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(mut theme) = serde_json::from_str::<ThemeDocument>(&source) else {
+            continue;
+        };
+        // An old stock compact theme is recognized by a fingerprint that
+        // includes its name, and already loads as the current bundled theme.
+        if theme.id != *id || theme.name != *old || old_stock_compact(&theme)? {
+            continue;
+        }
+        theme.name = (*new).into();
+        if *id == PIXEL_HEARTS_THEME_ID {
+            use_bundled_hearts(&mut theme, asset_directory)?;
+        }
+        crate::app_settings::write_json_atomic(&path, &theme)?;
+    }
+    std::fs::write(marker, b"1").map_err(|error| error.to_string())
+}
+
+/// Switch to the redrawn hearts, but only from images the user did not replace.
+fn use_bundled_hearts(theme: &mut ThemeDocument, asset_directory: &Path) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    const STOCK: [(&str, usize, [u8; 32]); 2] = [
+        (
+            "minecraft-empty.png",
+            0,
+            [
+                97, 231, 177, 94, 139, 93, 108, 110, 21, 64, 182, 104, 133, 250, 234, 94, 62, 205,
+                149, 19, 58, 204, 41, 123, 64, 60, 1, 41, 116, 217, 113, 180,
+            ],
+        ),
+        (
+            "minecraft-full.png",
+            1,
+            [
+                141, 106, 219, 237, 176, 15, 254, 216, 122, 57, 224, 103, 204, 147, 199, 17, 88,
+                177, 189, 145, 130, 11, 74, 93, 194, 93, 68, 105, 12, 235, 26, 167,
+            ],
+        ),
+    ];
+    fn replace(object: &mut SceneObject, old: &str, new: &str) {
+        if let LayerBackground::Image { path, .. } = &mut object.background {
+            if path == old {
+                *path = new.into();
+            }
+        }
+        for child in &mut object.children {
+            replace(child, old, new);
+        }
+    }
+    for (old, index, hash) in STOCK {
+        let stock = std::fs::read(asset_directory.join(old))
+            .is_ok_and(|bytes| <[u8; 32]>::from(Sha256::digest(bytes)) == hash);
+        if !stock {
+            continue;
+        }
+        let (new, bytes) = BUNDLED_THEME_ASSETS[index];
+        let path = asset_directory.join(new);
+        if !path.exists() {
+            std::fs::write(path, bytes).map_err(|error| error.to_string())?;
+        }
+        for surface in &mut theme.surfaces {
+            replace(surface, &format!("assets/{old}"), &format!("assets/{new}"));
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn migrate_minecraft_context_menu(theme: &mut ThemeDocument) -> bool {
-    if theme.id != MINECRAFT_THEME_ID {
+    if theme.id != PIXEL_HEARTS_THEME_ID {
         return false;
     }
     const LEGACY_ACTION: &str = "show_context_menu(\"classic-test\")";

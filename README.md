@@ -1,4 +1,10 @@
-# Claude Code Usage Monitor — Hardened v2
+# Limitik
+
+**AI limits in your Windows taskbar.** По-русски — Лимитик, лимиты нейросетей в панели задач.
+
+Limitik is based on [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)
+by Code Zeno. Up to 2.23.9 this fork was called Claude Code Usage Monitor — Hardened.
+The EXE name, profile folder and repository address have not changed.
 
 This branch integrates upstream v2.23.6 and selected fixes from v2.27.1
 with the hardened fork's passive polling, atomic settings and independent
@@ -29,7 +35,7 @@ A lightweight, open-source Windows taskbar widget for monitoring Claude Code usa
 See the [user guide](USER_GUIDE.md) for theme customisation and everyday settings,
 or the [changelog](CHANGELOG.md) for version history and notable changes.
 
-![Claude Code Usage Monitor running in the Windows taskbar](.github/animation.gif)
+![Limitik running in the Windows taskbar](.github/animation.gif)
 
 ## Features
 
@@ -70,7 +76,7 @@ V2 uses `%APPDATA%\ClaudeCodeUsageMonitorHardenedUpstream2`, separate from v1.
 It does not automatically import a v1 profile. If running v1, explicitly choose
 which version should start with Windows; do not enable both accidentally.
 To enable the included compact three-row theme, open **Open Dashboard → Theme Studio**
-and select **Hardened Compact · 3 rows** in the **Theme** dropdown. It applies immediately;
+and select **Three Rows** in the **Theme** dropdown. It applies immediately;
 no download or import is needed. Updates preserve your current selection and existing
 edits to a previously imported copy. Fable appears only when your account reports it.
 
@@ -189,4 +195,10 @@ instructions in our [security policy](SECURITY.md).
 
 ## License
 
-Licensed under the [MIT License](LICENSE).
+Licensed under the [MIT License](LICENSE). Licenses of the bundled libraries,
+fonts and icons are listed in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+Limitik is an independent project. It is not affiliated with, endorsed by or
+sponsored by Anthropic, OpenAI, Google, Anysphere, xAI, GitHub, Microsoft or
+OpenCode. Product names and logos belong to their owners and are used only to
+identify the services.

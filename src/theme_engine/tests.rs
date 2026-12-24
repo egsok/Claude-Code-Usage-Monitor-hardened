@@ -2703,7 +2703,7 @@ fn bundled_hardened_compact_upgrades_old_library_without_overwriting_or_resurrec
     ensure_bundled_editable_themes(&themes, &assets).unwrap();
     let path = themes.join(format!("{HARDENED_COMPACT_THEME_ID}.json"));
     let mut theme = load_theme(&path).unwrap();
-    assert_eq!(theme.name, "Hardened Compact · 3 rows");
+    assert_eq!(theme.name, "Three Rows");
     theme.name = "My compact layout".into();
     crate::app_settings::write_json_atomic(&path, &theme).unwrap();
     // Also cover an existing manual import before this version installed its marker.
@@ -2728,12 +2728,12 @@ fn duo_upgrade_preserves_imports_and_does_not_restore_deleted_themes() {
         std::fs::write(themes.join(marker), b"1").unwrap();
     }
     let imported = themes.join("hardened-duo.json");
-    let custom = include_str!("../themes/hardened-duo.json").replace("Hardened Duo", "My Duo");
+    let custom = include_str!("../themes/hardened-duo.json").replace("Text Grid", "My Duo");
     std::fs::write(&imported, &custom).unwrap();
     ensure_bundled_editable_themes(themes, &assets).unwrap();
     assert_eq!(std::fs::read_to_string(&imported).unwrap(), custom);
     let palette = themes.join("nnv-cream-native-hues.json");
-    assert_eq!(load_theme(&palette).unwrap().name, "ННВ · Крем и цвета");
+    assert_eq!(load_theme(&palette).unwrap().name, "Text Grid Cream");
     assert_eq!(
         std::fs::read_dir(themes)
             .unwrap()
@@ -2753,11 +2753,11 @@ fn duo_upgrade_preserves_imports_and_does_not_restore_deleted_themes() {
 }
 
 #[test]
-fn bundled_minecraft_theme_is_valid_editable_and_uses_dashboard_v2() {
+fn bundled_pixel_hearts_theme_is_valid_editable_and_uses_dashboard_v2() {
     let (expected_id, source, _) = BUNDLED_EDITABLE_THEME_SOURCES[0];
     let mut theme: ThemeDocument = serde_json::from_str(source).unwrap();
-    assert_eq!(expected_id, MINECRAFT_THEME_ID);
-    assert_eq!(theme.id, MINECRAFT_THEME_ID);
+    assert_eq!(expected_id, PIXEL_HEARTS_THEME_ID);
+    assert_eq!(theme.id, PIXEL_HEARTS_THEME_ID);
     assert!(!theme.is_builtin());
     theme.prepare_runtime();
     assert!(theme.validate().is_empty());
@@ -2770,7 +2770,7 @@ fn bundled_minecraft_theme_is_valid_editable_and_uses_dashboard_v2() {
     );
 
     for (file_name, bytes) in BUNDLED_THEME_ASSETS {
-        assert!(file_name.starts_with("minecraft-"));
+        assert!(file_name.starts_with("pixel-hearts-"));
         assert!(image::load_from_memory(bytes).is_ok());
         assert_eq!(theme_asset_usage(&theme, &format!("assets/{file_name}")), 1);
     }
@@ -2819,7 +2819,7 @@ fn bundled_minecraft_install_preserves_user_edits() {
     let assets = themes.join("assets");
     ensure_bundled_editable_themes(&themes, &assets).unwrap();
 
-    let theme_path = themes.join(format!("{MINECRAFT_THEME_ID}.json"));
+    let theme_path = themes.join(format!("{PIXEL_HEARTS_THEME_ID}.json"));
     let mut installed = load_theme(&theme_path).unwrap();
     assert!(!installed.is_builtin());
     installed.name = "My Minecraft".into();
@@ -2836,6 +2836,82 @@ fn bundled_minecraft_install_preserves_user_edits() {
     assert!(!theme_path.exists());
 
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn stock_themes_get_limitik_names_once_without_touching_user_choices() {
+    let root = tempfile::tempdir().unwrap();
+    let themes = root.path();
+    let assets = themes.join("assets");
+    ensure_bundled_editable_themes(themes, &assets).unwrap();
+    let file = |id: &str| themes.join(format!("{id}.json"));
+    let set_name = |id: &str, name: &str| {
+        let mut theme = load_theme(&file(id)).unwrap();
+        theme.name = name.into();
+        crate::app_settings::write_json_atomic(&file(id), &theme).unwrap();
+    };
+    // A 2.23.9 profile: one stock name with an edit, one name chosen by the user,
+    // one deleted theme and one old compact copy recognized by its fingerprint.
+    let mut edited = load_theme(&file("hardened-duo")).unwrap();
+    edited.name = "Hardened Duo".into();
+    edited.surfaces[0].name = "My surface".into();
+    crate::app_settings::write_json_atomic(&file("hardened-duo"), &edited).unwrap();
+    set_name("nnv-cream-mono", "Моя тема");
+    std::fs::remove_file(file("nnv-muted-two-inks")).unwrap();
+    let old_compact = include_str!("../../tests/fixtures/hardened-2.23.6-compact.json");
+    std::fs::write(file(HARDENED_COMPACT_THEME_ID), old_compact).unwrap();
+
+    rename_stock_themes(themes, &assets).unwrap();
+
+    let renamed = load_theme(&file("hardened-duo")).unwrap();
+    assert_eq!(
+        renamed.id, "hardened-duo",
+        "the selection depends on the id"
+    );
+    assert_eq!(renamed.name, "Text Grid");
+    assert_eq!(renamed.surfaces[0].name, "My surface");
+    assert_eq!(
+        load_theme(&file("nnv-cream-mono")).unwrap().name,
+        "Моя тема"
+    );
+    assert!(!file("nnv-muted-two-inks").exists());
+    assert_eq!(
+        std::fs::read_to_string(file(HARDENED_COMPACT_THEME_ID)).unwrap(),
+        old_compact
+    );
+    assert_eq!(
+        load_theme(&file(HARDENED_COMPACT_THEME_ID)).unwrap().name,
+        "Three Rows"
+    );
+
+    set_name("hardened-duo", "Hardened Duo");
+    rename_stock_themes(themes, &assets).unwrap();
+    assert_eq!(
+        load_theme(&file("hardened-duo")).unwrap().name,
+        "Hardened Duo",
+        "a name restored by the user must survive the next start"
+    );
+}
+
+#[test]
+fn hearts_keep_images_the_user_replaced() {
+    let root = tempfile::tempdir().unwrap();
+    let themes = root.path();
+    let assets = themes.join("assets");
+    ensure_bundled_editable_themes(themes, &assets).unwrap();
+    let path = themes.join(format!("{PIXEL_HEARTS_THEME_ID}.json"));
+    let source = std::fs::read_to_string(&path)
+        .unwrap()
+        .replace("Pixel Hearts", "Minecraft (Codex)")
+        .replace("assets/pixel-hearts-", "assets/minecraft-");
+    std::fs::write(&path, source).unwrap();
+    std::fs::write(assets.join("minecraft-full.png"), b"my own picture").unwrap();
+
+    rename_stock_themes(themes, &assets).unwrap();
+
+    let theme = load_theme(&path).unwrap();
+    assert_eq!(theme.name, "Pixel Hearts");
+    assert_eq!(theme_asset_usage(&theme, "assets/minecraft-full.png"), 1);
 }
 
 #[test]

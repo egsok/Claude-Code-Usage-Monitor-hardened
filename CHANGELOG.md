@@ -1,8 +1,19 @@
 # Changelog
 
-Notable changes to Claude Code Usage Monitor are documented here, newest first.
+Notable changes to Limitik (formerly Claude Code Usage Monitor) are documented here, newest first.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
+
+## [Unreleased]
+
+- Rename the app to Limitik. The EXE name, profile, startup entry, update
+  channel and repository address stay the same.
+- Rename bundled themes: Hardened Duo is now Text Grid, the ННВ variants are
+  Text Grid Cream, Two Inks and Mono, Hardened Compact is Three Rows, and
+  Minecraft is Pixel Hearts with redrawn artwork. Existing profiles get the
+  new names once. Names, images and edits changed by the user are kept.
+- Remove the experimental prefix from tray tooltips.
+- List third-party licenses and state that the project is independent.
 
 ## [2.23.9] - 2026-12-22
 

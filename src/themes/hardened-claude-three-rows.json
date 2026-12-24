@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "hardened-claude-three-rows",
-  "name": "Hardened Compact · 3 rows",
+  "name": "Three Rows",
   "surfaces": [
     {
       "id": "main",

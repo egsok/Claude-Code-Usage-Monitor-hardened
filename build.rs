@@ -58,7 +58,7 @@ fn build_themes() {
         "classic-usage-widget.json",
         "compact-fluent-quad.json",
         "classic-vertical.json",
-        "minecraft-codex.json",
+        "pixel-hearts.json",
         "hardened-claude-three-rows.json",
         "hardened-duo.json",
         "nnv-cream-native-hues.json",

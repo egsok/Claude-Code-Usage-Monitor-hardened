@@ -15,7 +15,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, ShowWindowAsync, MB_ICONERROR, MB_OK, SW_RESTORE, WM_CLOSE,
 };
 
-pub(crate) const DASHBOARD_TITLE: &str = "Usage Monitor — Hardened v2 Experiment";
+pub(crate) const DASHBOARD_TITLE: &str = "Limitik";
 const DASHBOARD_MUTEX: &str = "Local\\ClaudeCodeUsageMonitorHardenedUpstream2Dashboard";
 const DASHBOARD_REQUEST_EVENT: &str = "Local\\ClaudeCodeUsageMonitorHardenedUpstream2OpenDashboard";
 const DASHBOARD_WINDOW_CLASS: &str = "Window Class";

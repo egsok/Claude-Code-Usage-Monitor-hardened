@@ -936,7 +936,7 @@ fn bundled_compact_is_selectable_on_fresh_profile_and_preserves_existing_choice(
     let compact = app
         .available_themes()
         .iter()
-        .find(|theme| theme.name == "Hardened Compact · 3 rows")
+        .find(|theme| theme.name == "Three Rows")
         .expect("compact theme should be selectable without import")
         .path
         .clone();

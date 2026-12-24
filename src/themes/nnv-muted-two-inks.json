@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "nnv-muted-two-inks",
-  "name": "ННВ · Две краски вполголоса",
+  "name": "Text Grid Two Inks",
   "surfaces": [
     {
       "id": "main",

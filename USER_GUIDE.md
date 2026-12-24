@@ -1,6 +1,6 @@
 # User guide
 
-Start here to customise Claude Code Usage Monitor and adjust its everyday settings.
+Start here to customise Limitik and adjust its everyday settings.
 For installation and provider sign-in requirements, see the [README](README.md).
 The instructions below use the app's English labels.
 
@@ -31,8 +31,8 @@ the folder containing the executable.
 
 ### Enable the compact three-row layout
 
-Open **Theme Studio** and select **Hardened Compact · 3 rows** from the **Theme**
-dropdown. It is included from version 2.23.6-hardened.2, so no import is required.
+Open **Theme Studio** and select **Three Rows** from the **Theme**
+dropdown. Before the Limitik rename it was called Hardened Compact · 3 rows. It is included from version 2.23.6-hardened.2, so no import is required.
 Selection applies the theme immediately. Claude's five-hour, weekly and Fable
 limits share one compact column; the Fable row appears only when available.
 Your previous theme remains in the dropdown, and installing an update does not
@@ -42,7 +42,8 @@ reimport the [JSON](src/themes/hardened-claude-three-rows.json) if needed.
 
 ### Use two columns for three services
 
-In **Settings → Appearance → Active theme**, choose **Hardened Duo**. Enable Claude,
+In **Settings → Appearance → Active theme**, choose **Text Grid**
+(formerly Hardened Duo). Enable Claude,
 Codex and Antigravity Gemini. With a weekly Codex limit, no five-hour
 Codex window and no credit balance to display, the layout is:
 
@@ -56,10 +57,10 @@ When Codex reports a five-hour limit or credits, it gets its own column.
 The shared column also works without Claude. Additional providers or the
 Antigravity external pool use the regular layout.
 
-The three **ННВ** variants use the same layout with a transparent taskbar
-background. Choose **Крем и цвета** for muted provider colours,
-**Две краски вполголоса** for magenta and violet bars, or
-**Крем с одной меткой** for a single accent. Each theme is editable.
+Its three palettes (formerly ННВ) use the same layout with a transparent taskbar
+background. Choose **Text Grid Cream** for muted provider colours,
+**Text Grid Two Inks** for magenta and violet bars, or
+**Text Grid Mono** for a single accent. Each theme is editable.
 If you delete one, you can import it again from [the theme files](src/themes).
 
 In the short countdown, `4:07` means four hours and seven minutes until

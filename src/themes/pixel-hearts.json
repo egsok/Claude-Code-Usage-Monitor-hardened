@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "id": "theme-minecraft",
-  "name": "Minecraft (Codex)",
+  "name": "Pixel Hearts",
   "surfaces": [
     {
       "id": "layer-62744-2",
-      "name": "Minecraft",
+      "name": "Pixel Hearts",
       "render": "1",
       "visibility": "100",
       "placement": {
@@ -69,7 +69,7 @@
           "height": "18",
           "background": {
             "type": "image",
-            "path": "assets/minecraft-full.png",
+            "path": "assets/pixel-hearts-full.png",
             "fit": "contain"
           },
           "border": null,
@@ -119,7 +119,7 @@
           "height": "18",
           "background": {
             "type": "image",
-            "path": "assets/minecraft-empty.png",
+            "path": "assets/pixel-hearts-empty.png",
             "fit": "contain"
           },
           "border": null,

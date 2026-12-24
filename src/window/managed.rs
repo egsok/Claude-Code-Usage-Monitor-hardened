@@ -57,7 +57,7 @@ pub(super) unsafe fn create_primary_surface() -> HWND {
     CreateWindowExW(
         WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
         class,
-        windows::core::w!("Hardened v2 experimental surface"),
+        windows::core::w!("Limitik"),
         WS_POPUP,
         0,
         0,

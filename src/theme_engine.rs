@@ -23,7 +23,7 @@ pub const CLASSIC_THEME_ID: &str = "classic-usage-widget";
 pub const COMPACT_FLUENT_QUAD_THEME_ID: &str = "compact-fluent-quad";
 pub const CLASSIC_VERTICAL_THEME_ID: &str = "classic-vertical";
 pub const LIMITS_ICONS_THEME_ID: &str = "limits-icons";
-pub const MINECRAFT_THEME_ID: &str = "theme-minecraft";
+pub const PIXEL_HEARTS_THEME_ID: &str = "theme-minecraft";
 pub const HARDENED_COMPACT_THEME_ID: &str = "hardened-claude-three-rows";
 
 const BUILTIN_THEME_SOURCES: &[(&str, &str)] = &[
@@ -50,8 +50,8 @@ const BUILTIN_THEME_SOURCES: &[(&str, &str)] = &[
 /// so users can edit, rename, export, or delete them in Theme Studio.
 const BUNDLED_EDITABLE_THEME_SOURCES: &[(&str, &str, &str)] = &[
     (
-        MINECRAFT_THEME_ID,
-        include_str!(concat!(env!("OUT_DIR"), "/minecraft-codex.json")),
+        PIXEL_HEARTS_THEME_ID,
+        include_str!(concat!(env!("OUT_DIR"), "/pixel-hearts.json")),
         ".minecraft-theme-installed",
     ),
     (
@@ -83,12 +83,12 @@ const BUNDLED_EDITABLE_THEME_SOURCES: &[(&str, &str, &str)] = &[
 
 const BUNDLED_THEME_ASSETS: &[(&str, &[u8])] = &[
     (
-        "minecraft-empty.png",
-        include_bytes!("themes/assets/minecraft-empty.png"),
+        "pixel-hearts-empty.png",
+        include_bytes!("themes/assets/pixel-hearts-empty.png"),
     ),
     (
-        "minecraft-full.png",
-        include_bytes!("themes/assets/minecraft-full.png"),
+        "pixel-hearts-full.png",
+        include_bytes!("themes/assets/pixel-hearts-full.png"),
     ),
 ];
 

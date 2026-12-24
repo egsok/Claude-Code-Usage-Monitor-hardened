@@ -59,10 +59,11 @@ jobs:
       - name: Create draft GitHub Release
         uses: softprops/action-gh-release@v3
         with:
-          name: Claude Code Usage Monitor Hardened ${{ github.ref_name }}
+          name: Limitik ${{ github.ref_name }}
           files: |
             target/release/claude-code-usage-monitor.exe
             target/release/SHA256SUMS.txt
+            THIRD-PARTY-NOTICES.txt
           fail_on_unmatched_files: true
           body_path: .github/release-notes/${{ github.ref_name }}.md
           draft: true
