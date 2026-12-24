@@ -2,7 +2,7 @@
 
 ## Report a vulnerability privately
 
-Use GitHub's [private vulnerability report](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/security/advisories/new).
+Use GitHub's [private vulnerability report](https://github.com/egsok/limitik/security/advisories/new).
 Only you and the maintainer can see it. A GitHub account is required.
 
 Do **not** report suspected vulnerabilities in public issues, pull requests, or

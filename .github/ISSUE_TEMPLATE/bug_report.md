@@ -9,7 +9,7 @@ assignees: []
 <!--
 This report will be public. For suspected vulnerabilities, use the
 private form instead:
-https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/security/advisories/new
+https://github.com/egsok/limitik/security/advisories/new
 Never include credential files, OAuth tokens, API keys, session cookies, or
 authorization headers. Redact personal information from logs and screenshots.
 Search existing issues before submitting.

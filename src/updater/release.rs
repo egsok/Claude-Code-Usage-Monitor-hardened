@@ -71,8 +71,7 @@ mod tests {
 
     #[test]
     fn latest_fallback_accepts_only_this_forks_stable_tag_and_keeps_version_checks() {
-        let url =
-            "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.8";
+        let url = "https://github.com/egsok/limitik/releases/tag/v2.23.8";
         let check = |current| {
             release_descriptor(latest_redirect(302, Some(url)).unwrap(), current).unwrap()
         };
@@ -125,7 +124,7 @@ mod tests {
         assert_eq!(release.latest_version, "3.0.0");
         assert_eq!(
             release.release_url,
-            "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v3.0.0"
+            "https://github.com/egsok/limitik/releases/tag/v3.0.0"
         );
     }
 

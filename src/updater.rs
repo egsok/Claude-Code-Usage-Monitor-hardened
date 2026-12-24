@@ -89,11 +89,8 @@ fn github_repo() -> Result<(&'static str, &'static str), String> {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn releases_belong_to_the_hardened_fork() {
-        assert_eq!(
-            super::github_repo().unwrap(),
-            ("egsok", "Claude-Code-Usage-Monitor-hardened")
-        );
+    fn releases_belong_to_the_limitik_repository() {
+        assert_eq!(super::github_repo().unwrap(), ("egsok", "limitik"));
     }
 
     #[test]

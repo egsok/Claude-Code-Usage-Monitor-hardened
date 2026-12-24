@@ -25,7 +25,7 @@ publicly.
 
 ## Reporting concerns
 
-Open an [issue](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/issues) with links to the messages in question. Issues are
+Open an [issue](https://github.com/egsok/limitik/issues) with links to the messages in question. Issues are
 public, so leave out personal information. If the matter is private or you do not
 feel safe raising it here, [report it to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
 Security vulnerabilities should follow [SECURITY.md](SECURITY.md).

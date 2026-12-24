@@ -8,7 +8,7 @@
 
 По-русски — Лимитик, лимиты нейросетей в панели задач
 
-[**Download for Windows**](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/latest) · [User guide](USER_GUIDE.md) · [What's new](CHANGELOG.md)
+[**Download for Windows**](https://github.com/egsok/limitik/releases/latest) · [User guide](USER_GUIDE.md) · [What's new](CHANGELOG.md)
 
 <img src=".github/limitik.gif" width="420" alt="Limitik in the Windows taskbar, enlarged: usage bars, percentages and time to reset for Claude, Gemini and Codex. Sample data.">
 
@@ -39,7 +39,7 @@ used and the time until it resets.
 You need Windows 10 or 11 and at least one supported service that is already signed in.
 
 1. Download `claude-code-usage-monitor.exe` from the
-   [latest release](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/latest).
+   [latest release](https://github.com/egsok/limitik/releases/latest).
 2. Put it in a permanent folder, for example `%LOCALAPPDATA%\Programs\Limitik`.
 3. Start it. The widget appears in the taskbar.
 4. Right-click the widget or its tray icon, choose **Open Dashboard** and turn on

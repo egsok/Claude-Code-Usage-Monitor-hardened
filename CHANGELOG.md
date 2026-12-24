@@ -6,8 +6,8 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
 ## [2.24.0] - 2026-12-24
 
-- Rename the app to Limitik. The EXE name, profile, startup entry, update
-  channel and repository address stay the same.
+- Rename the app to Limitik and the repository to egsok/limitik. The EXE name,
+  profile, startup entry and update signature stay the same.
 - Rename bundled themes: Hardened Duo is now Text Grid, the ННВ variants are
   Text Grid Cream, Two Inks and Mono, Hardened Compact is Three Rows, and
   Minecraft is Pixel Hearts with redrawn artwork. Existing profiles get the

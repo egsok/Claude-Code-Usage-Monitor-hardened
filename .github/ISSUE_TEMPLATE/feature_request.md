@@ -10,7 +10,7 @@ assignees: []
 Search existing issues and pull requests before submitting.
 This request will be public. For suspected vulnerabilities, use the
 private form instead:
-https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/security/advisories/new
+https://github.com/egsok/limitik/security/advisories/new
 Do not include credential files, OAuth tokens, API keys, session cookies,
 authorization headers, or personal information in examples or screenshots.
 -->

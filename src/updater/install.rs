@@ -17,6 +17,8 @@ const ASSET: &str = "claude-code-usage-monitor.exe";
 pub(crate) struct VerifiedUpdate(Vec<u8>);
 
 fn signed_digest(version: &str, bytes: &[u8]) -> [u8; 32] {
+    // The former repository name is a fixed part of the signature format.
+    // Versions from 2.23.7 verify it, so it must not follow the rename.
     Sha256::new()
         .chain_update(b"egsok/Claude-Code-Usage-Monitor-hardened/windows-x64/v1\n")
         .chain_update(version)

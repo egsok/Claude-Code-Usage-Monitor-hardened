@@ -15,6 +15,12 @@ with a stable release tag in this repository's canonical URL. It does not
 follow the redirect or use its URL to download files. The same confirmation
 and signature checks apply.
 
+The repository was renamed to `egsok/limitik` with 2.24.0. GitHub redirects the
+API and download addresses used by 2.23.7 to 2.23.9. The Latest page check in 2.23.9
+does not accept the new name, so a 2.23.9 copy behind a rate-limited address
+has to be updated manually. The old repository name must never be reused:
+a new repository under it would end the redirects.
+
 Click the version in the dashboard or use **Settings → Check for updates** in
 the default context menu. Save any edits before accepting the restart prompt.
 Decline to keep the running version. A writable installation folder is required.
@@ -47,6 +53,7 @@ The signature uses ECDSA P-256, SHA-256 and the 64-byte P1363 format.
 Sign the following concatenated bytes, with LF separators and no BOM.
 
 - ASCII `egsok/Claude-Code-Usage-Monitor-hardened/windows-x64/v1` and LF
+  (the former repository name, kept so that older versions accept updates)
 - The exact stable version without the leading v and LF
 - The unmodified Windows EXE, at most 64 MiB
 

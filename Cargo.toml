@@ -5,8 +5,8 @@ edition = "2021"
 rust-version = "1.95"
 license = "MIT"
 description = "Limitik: AI usage limits in your Windows taskbar"
-homepage = "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened"
-repository = "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened"
+homepage = "https://github.com/egsok/limitik"
+repository = "https://github.com/egsok/limitik"
 
 [package.metadata.winresource]
 CompanyName = "Egor Sokolov"
@@ -14,7 +14,7 @@ ProductName = "Limitik"
 FileDescription = "Limitik"
 OriginalFilename = "claude-code-usage-monitor.exe"
 InternalName = "ClaudeCodeUsageMonitorHardenedUpstream2"
-Comments = "https://github.com/egsok/Claude-Code-Usage-Monitor-hardened"
+Comments = "https://github.com/egsok/limitik"
 LegalCopyright = "Original project Copyright (C) 2026 Code Zeno Pty Ltd; hardened fork changes Copyright (C) 2026 Egor Sokolov"
 
 [dependencies]
