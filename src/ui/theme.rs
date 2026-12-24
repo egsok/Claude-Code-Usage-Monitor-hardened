@@ -139,7 +139,11 @@ pub(crate) fn configure_style(context: &egui::Context, language: LanguageId) {
             selected_menu_fill(),
             strong_border,
         ),
-        (&mut visuals.widgets.active, selected_menu_fill(), danger()),
+        (
+            &mut visuals.widgets.active,
+            selected_menu_fill(),
+            accent_soft(),
+        ),
         (
             &mut visuals.widgets.open,
             selected_menu_fill(),

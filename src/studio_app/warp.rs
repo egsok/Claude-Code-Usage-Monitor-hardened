@@ -134,9 +134,11 @@ impl Painter {
             self.create_target()?;
         }
         let target = self.target.as_ref().ok_or("WARP render target missing")?;
+        let clear = crate::ui::theme::menu_surface()
+            .to_array()
+            .map(|channel| f32::from(channel) / 255.0);
         unsafe {
-            self.context
-                .ClearRenderTargetView(target, &[0.125, 0.125, 0.125, 1.0]);
+            self.context.ClearRenderTargetView(target, &clear);
         }
         self.renderer
             .render(&self.context, target, context, output)

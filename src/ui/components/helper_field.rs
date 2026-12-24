@@ -30,10 +30,12 @@ pub(crate) fn helper_preview_field(
         .on_hover_cursor(egui::CursorIcon::PointingHand)
         .on_hover_text(language.text("Open in Builder"));
     let visuals = ui.style().interact(&open_response);
-    ui.painter().rect_filled(
+    ui.painter().rect(
         field_rect.expand(visuals.expansion),
         egui::CornerRadius::same(CONTROL_CORNER_RADIUS),
         visuals.weak_bg_fill,
+        visuals.bg_stroke,
+        egui::StrokeKind::Inside,
     );
 
     let delete_inset = 2.0;

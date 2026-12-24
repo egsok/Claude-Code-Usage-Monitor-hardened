@@ -431,8 +431,9 @@ fn status_row(
     preview: Option<String>,
     language: LanguageId,
 ) {
+    // The error text needs the darker wall to reach 4.5:1.
     egui::Frame::new()
-        .fill(helper_card_surface())
+        .fill(helper_surface())
         .stroke(egui::Stroke::new(1.0, helper_border()))
         .corner_radius(egui::CornerRadius::same(6))
         .inner_margin(egui::Margin::symmetric(12, 8))
@@ -1149,7 +1150,14 @@ fn details_pane(
                             });
                     }
                     Err(reason) => {
-                        ui.label(egui::RichText::new(reason).color(danger()));
+                        egui::Frame::new()
+                            .fill(helper_surface())
+                            .corner_radius(egui::CornerRadius::same(4))
+                            .inner_margin(egui::Margin::symmetric(8, 6))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.label(egui::RichText::new(reason).color(danger()));
+                            });
                     }
                 }
                 ui.label(
