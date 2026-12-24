@@ -699,7 +699,7 @@ impl StudioApp {
             );
             if let Some(error) = &self.theme_error {
                 ui.add_space(8.0);
-                ui.colored_label(egui::Color32::from_rgb(232, 119, 95), error);
+                ui.colored_label(crate::ui::theme::danger(), error);
             }
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -880,9 +880,9 @@ impl StudioApp {
                     .add(
                         egui::Button::new(
                             egui::RichText::new(language.text("Delete theme"))
-                                .color(egui::Color32::WHITE),
+                                .color(crate::ui::theme::on_ink()),
                         )
-                        .fill(egui::Color32::from_rgb(178, 48, 48)),
+                        .fill(crate::ui::theme::danger_fill()),
                     )
                     .clicked()
                 {
@@ -1148,12 +1148,12 @@ impl StudioApp {
                     ui.set_min_height(full_height);
                     if let Some(error) = self.theme_error.clone() {
                         egui::Frame::new()
-                            .fill(egui::Color32::from_rgb(70, 34, 34))
+                            .fill(crate::ui::theme::asset_preview_surface())
                             .corner_radius(egui::CornerRadius::same(5))
                             .inner_margin(egui::Margin::symmetric(10, 7))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.colored_label(egui::Color32::from_rgb(255, 190, 178), error);
+                                    ui.colored_label(crate::ui::theme::danger(), error);
                                     ui.with_layout(
                                         egui::Layout::right_to_left(egui::Align::Center),
                                         |ui| {

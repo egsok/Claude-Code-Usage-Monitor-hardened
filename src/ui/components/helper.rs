@@ -12,8 +12,8 @@ use crate::localization::LanguageId;
 use crate::ui::components::icon::{icon_only_button, icon_text, labeled_icon_button};
 use crate::ui::components::text_field::singleline;
 use crate::ui::theme::{
-    accent, danger, helper_border, helper_card_surface, helper_surface, menu_hover, menu_text,
-    muted, selected_menu_fill, success,
+    accent, accent_soft, danger, helper_border, helper_card_surface, helper_surface, menu_hover,
+    menu_text, muted, selected_menu_fill, success,
 };
 use crate::ui::tokens::CONTROL_HEIGHT;
 
@@ -603,7 +603,7 @@ fn browser(
         .into_iter()
         .map(|label| {
             ui.painter()
-                .layout_no_wrap(label.to_string(), filter_label_font(), accent())
+                .layout_no_wrap(label.to_string(), filter_label_font(), accent_soft())
                 .size()
                 .x
         })
@@ -889,11 +889,11 @@ fn group_heading(ui: &mut egui::Ui, text: &str) {
     let mut job = truncated(
         text,
         entry_title_font(),
-        accent(),
+        accent_soft(),
         width - ENTRY_TEXT_INSET - 12.0,
     );
     for section in &mut job.sections {
-        section.format.underline = egui::Stroke::new(1.0, accent());
+        section.format.underline = egui::Stroke::new(1.0, accent_soft());
     }
     let galley = ui.painter().layout_job(job);
     let (rect, _) = ui.allocate_exact_size(
@@ -903,7 +903,7 @@ fn group_heading(ui: &mut egui::Ui, text: &str) {
     ui.painter().galley(
         egui::pos2(rect.left() + ENTRY_TEXT_INSET, rect.top() + 2.0),
         galley,
-        accent(),
+        accent_soft(),
     );
 }
 
@@ -917,11 +917,11 @@ fn filter_row(
     ui.horizontal_top(|ui| {
         let (rect, _) =
             ui.allocate_exact_size(egui::vec2(label_width, CHIP_HEIGHT), egui::Sense::hover());
-        let label = ui
-            .painter()
-            .layout_no_wrap(label.to_string(), filter_label_font(), accent());
+        let label =
+            ui.painter()
+                .layout_no_wrap(label.to_string(), filter_label_font(), accent_soft());
         let pos = egui::pos2(rect.left(), rect.center().y - visual_centre(&label, false));
-        ui.painter().galley(pos, label, accent());
+        ui.painter().galley(pos, label, accent_soft());
         ui.horizontal_wrapped(add_chips);
     });
 }
@@ -929,7 +929,7 @@ fn filter_row(
 /// Builder's icon and name, centred on the same line as the kind badge.
 /// Returns how far the name is indented, so the description can line up.
 fn builder_title(ui: &mut egui::Ui, title: &str) -> f32 {
-    let icon = glyph_galley(ui, LucideIcon::Blocks.unicode(), 22.0, accent());
+    let icon = glyph_galley(ui, LucideIcon::Blocks.unicode(), 22.0, accent_soft());
     let strong = ui.visuals().strong_text_color();
     let title =
         ui.painter()
@@ -946,7 +946,7 @@ fn builder_title(ui: &mut egui::Ui, title: &str) -> f32 {
     painter.galley(
         egui::pos2(rect.left(), centre - visual_centre(&icon, true)),
         icon,
-        accent(),
+        accent_soft(),
     );
     painter.galley(
         egui::pos2(
@@ -965,9 +965,9 @@ fn kind_badge(ui: &mut egui::Ui, icon: LucideIcon, label: &str) {
     let text = ui.painter().layout_no_wrap(
         label.to_string(),
         egui::FontId::proportional(13.0),
-        accent(),
+        accent_soft(),
     );
-    let icon = glyph_galley(ui, icon.unicode(), 14.0, accent());
+    let icon = glyph_galley(ui, icon.unicode(), 14.0, accent_soft());
     let padding = 10.0;
     let gap = 6.0;
     let size = egui::vec2(
@@ -993,12 +993,12 @@ fn kind_badge(ui: &mut egui::Ui, icon: LucideIcon, label: &str) {
     painter.galley(
         egui::pos2(icon_left, centre - visual_centre(&icon, true)),
         icon,
-        accent(),
+        accent_soft(),
     );
     painter.galley(
         egui::pos2(text_left, centre - visual_centre(&text, false)),
         text,
-        accent(),
+        accent_soft(),
     );
 }
 
@@ -1142,7 +1142,7 @@ fn details_pane(
                                     egui::Label::new(
                                         egui::RichText::new(&insertion.text)
                                             .monospace()
-                                            .color(accent()),
+                                            .color(accent_soft()),
                                     )
                                     .truncate(),
                                 );
@@ -1187,15 +1187,15 @@ pub(crate) fn option_row(
     if ui.is_rect_visible(rect) {
         let painter = ui.painter();
         if selected {
-            painter.rect_filled(rect, 5, accent().gamma_multiply(0.16));
+            painter.rect_filled(rect, 5, accent_soft().gamma_multiply(0.16));
             painter.rect_stroke(
                 rect,
                 5,
-                egui::Stroke::new(1.0, accent().gamma_multiply(0.6)),
+                egui::Stroke::new(1.0, accent_soft().gamma_multiply(0.6)),
                 egui::StrokeKind::Inside,
             );
         } else if response.hovered() {
-            painter.rect_filled(rect, 5, egui::Color32::from_white_alpha(8));
+            painter.rect_filled(rect, 5, menu_hover());
         }
         let text_color = if selected {
             ui.visuals().strong_text_color()
@@ -1266,9 +1266,9 @@ pub(crate) fn chip(
         let painter = ui.painter();
         let radius = pill_radius(size.y);
         let (fill, stroke) = if selected {
-            (accent().gamma_multiply(0.22), accent())
+            (accent_soft().gamma_multiply(0.22), accent_soft())
         } else if response.hovered() {
-            (egui::Color32::from_white_alpha(10), muted())
+            (menu_hover(), muted())
         } else {
             (egui::Color32::TRANSPARENT, helper_border())
         };

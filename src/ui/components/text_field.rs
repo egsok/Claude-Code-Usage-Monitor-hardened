@@ -92,7 +92,7 @@ pub(crate) fn name_editor_with_prefix(
                         egui::RichText::new(prefix)
                             .size(16.0)
                             .strong()
-                            .color(egui::Color32::WHITE),
+                            .color(crate::ui::theme::on_ink()),
                     );
                 }
                 let gap = ui.spacing().item_spacing.x;
@@ -128,7 +128,7 @@ pub(crate) fn name_editor_with_prefix(
         ui.allocate_exact_size(egui::vec2(width, CONTROL_HEIGHT), egui::Sense::hover());
     let gap = ui.spacing().item_spacing.x;
     let text_width = (rect.width() - CONTROL_HEIGHT - gap).max(1.0);
-    let heading_color = egui::Color32::WHITE;
+    let heading_color = crate::ui::theme::on_ink();
     let display_name = format!("{prefix}{name}");
     let galley = egui::WidgetText::from(
         egui::RichText::new(display_name)

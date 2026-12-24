@@ -142,7 +142,7 @@ impl StudioApp {
                         },
                     );
                     if let Some(error) = &self.diagnostics.recording_error {
-                        ui.colored_label(egui::Color32::from_rgb(255, 190, 178), error);
+                        ui.colored_label(crate::ui::theme::danger(), error);
                     }
                 });
                 ui.add_space(18.0);
@@ -188,10 +188,10 @@ impl StudioApp {
                     setting_separator(ui);
                     ui.add_space(8.0);
                     if let Some(error) = &self.settings_error {
-                        ui.colored_label(egui::Color32::from_rgb(255, 190, 178), error);
+                        ui.colored_label(crate::ui::theme::danger(), error);
                     }
                     if let Some(error) = &self.diagnostics.error {
-                        ui.colored_label(egui::Color32::from_rgb(255, 190, 178), error);
+                        ui.colored_label(crate::ui::theme::danger(), error);
                     }
                     let mut scroll = egui::ScrollArea::both()
                         .id_salt("diagnostics_output")

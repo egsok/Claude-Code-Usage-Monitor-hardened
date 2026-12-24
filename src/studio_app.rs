@@ -802,9 +802,9 @@ fn style_native_titlebar(context: &impl HasWindowHandle) {
     let (large_icon, small_icon) = crate::tray_icon::load_app_icons();
     // COLORREF uses 0x00BBGGRR. Keep the caption integrated with the app while
     // retaining the subtle outline that distinguishes ordinary Windows apps.
-    let surface_color = 0x0020_2020u32;
-    let border_color = 0x0054_5454u32;
-    let text_color = 0x00F0_F0F0u32;
+    let surface_color = 0x0040_161Eu32;
+    let border_color = 0x0063_4B53u32;
+    let text_color = 0x00BD_D4DDu32;
     unsafe {
         if !large_icon.is_invalid() {
             let _ = SendMessageW(

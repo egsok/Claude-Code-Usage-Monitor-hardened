@@ -2,7 +2,7 @@
 pub(crate) const CONTROL_HEIGHT: f32 = 30.0;
 
 /// Corner radius used by buttons, fields, and other controls.
-pub(crate) const CONTROL_CORNER_RADIUS: u8 = 5;
+pub(crate) const CONTROL_CORNER_RADIUS: u8 = 4;
 
 /// Corner radius used by dropdown menus.
 pub(crate) const DROPDOWN_CORNER_RADIUS: u8 = 6;

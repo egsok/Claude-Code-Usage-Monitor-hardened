@@ -96,7 +96,7 @@ impl StudioApp {
                 ui.label("ID");
                 if self.context_menu_dirty {
                     ui.colored_label(
-                        egui::Color32::from_rgb(232, 188, 95),
+                        crate::ui::theme::accent_soft(),
                         language.text("Unsaved changes"),
                     );
                 }
@@ -626,9 +626,9 @@ impl StudioApp {
                     .add(
                         egui::Button::new(
                             egui::RichText::new(language.text("Delete context menu"))
-                                .color(egui::Color32::WHITE),
+                                .color(crate::ui::theme::on_ink()),
                         )
-                        .fill(egui::Color32::from_rgb(178, 48, 48)),
+                        .fill(crate::ui::theme::danger_fill()),
                     )
                     .clicked()
                 {

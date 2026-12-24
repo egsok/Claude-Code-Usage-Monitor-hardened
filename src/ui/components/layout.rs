@@ -1,7 +1,7 @@
 use eframe::egui;
 
 use crate::ui::components::icon::glyph_text;
-use crate::ui::theme::{muted, section_border, section_surface, setting_separator_color};
+use crate::ui::theme::{muted, section_border, setting_separator_color};
 use crate::ui::tokens::{
     CONTROL_HEIGHT, INSPECTOR_CONTROL_MAX_WIDTH, INSPECTOR_LABEL_WIDTH, INSPECTOR_RIGHT_GUTTER,
 };
@@ -58,11 +58,14 @@ pub(crate) fn settings_section(ui: &mut egui::Ui, title: &str, body: impl FnOnce
 }
 
 pub(crate) fn settings_group(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
+    let top = ui.cursor().min;
+    ui.painter().hline(
+        top.x..=top.x + ui.available_width(),
+        top.y,
+        egui::Stroke::new(1.0, section_border()),
+    );
     egui::Frame::new()
-        .fill(section_surface())
-        .stroke(egui::Stroke::new(1.0, section_border()))
-        .corner_radius(12)
-        .inner_margin(egui::Margin::symmetric(20, 8))
+        .inner_margin(egui::Margin::symmetric(0, 8))
         .show(ui, body);
 }
 

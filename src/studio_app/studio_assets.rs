@@ -61,7 +61,7 @@ impl StudioApp {
         });
         if let Some(error) = &self.asset_error {
             ui.add_space(8.0);
-            ui.colored_label(egui::Color32::from_rgb(232, 119, 95), error);
+            ui.colored_label(crate::ui::theme::danger(), error);
         }
         ui.add_space(12.0);
         egui::ScrollArea::vertical()
@@ -120,9 +120,9 @@ impl StudioApp {
                     .add(
                         egui::Button::new(
                             egui::RichText::new(language.text("Delete"))
-                                .color(egui::Color32::WHITE),
+                                .color(crate::ui::theme::on_ink()),
                         )
-                        .fill(egui::Color32::from_rgb(178, 48, 48)),
+                        .fill(crate::ui::theme::danger_fill()),
                     )
                     .clicked()
                 {

@@ -1,6 +1,8 @@
 use eframe::egui;
 
-use crate::ui::theme::{accent, toggle_inactive, toggle_inactive_hover, toggle_knob, toggle_label};
+use crate::ui::theme::{
+    accent_soft, toggle_inactive, toggle_inactive_hover, toggle_knob, toggle_label,
+};
 use crate::ui::tokens::{CONTROL_HEIGHT, TOGGLE_WIDTH};
 
 /// A compact boolean switch with caller-provided state labels.
@@ -40,7 +42,7 @@ impl<'a> Toggle<'a> {
             egui::vec2(40.0, 22.0),
         );
         let track = if *self.value {
-            accent()
+            accent_soft()
         } else if response.hovered() {
             toggle_inactive_hover()
         } else {
@@ -55,7 +57,7 @@ impl<'a> Toggle<'a> {
         ui.painter().circle_filled(
             egui::pos2(knob_x, switch_rect.center().y),
             8.0,
-            toggle_knob(),
+            toggle_knob(*self.value),
         );
         ui.painter().text(
             egui::pos2(switch_rect.left() - 8.0, rect.center().y),

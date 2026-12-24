@@ -10,7 +10,7 @@ impl StudioApp {
         let mut open_theme_studio = false;
         let themes = self.available_themes();
         if let Some(error) = &self.settings_error {
-            ui.colored_label(egui::Color32::from_rgb(196, 64, 64), error);
+            ui.colored_label(crate::ui::theme::danger(), error);
             ui.add_space(8.0);
         }
         settings_scroll_area(ui, |ui| {
@@ -392,7 +392,7 @@ fn account_settings(
                     ui.weak(format!("{}: accounts.{}.{}", language.text("Theme binding"), provider.descriptor().key, profile.id));
                 });
                 match profile.credential_path(provider) {
-                    Err(error) => { ui.colored_label(egui::Color32::from_rgb(196, 64, 64), error); }
+                    Err(error) => { ui.colored_label(crate::ui::theme::danger(), error); }
                     Ok(None) => { ui.weak(if provider == ProviderId::Claude {
                         language.text("Uses CLAUDE_CONFIG_DIR when set; otherwise detects CLI, Desktop or WSL credentials.")
                     } else {
@@ -406,7 +406,7 @@ fn account_settings(
                     account.provider == provider && account.profile.same_source(profile)
                 })) {
                     if let Some(error) = account.error {
-                        ui.colored_label(egui::Color32::from_rgb(196, 112, 32), account_error_message(error, language));
+                        ui.colored_label(crate::ui::theme::accent_soft(), account_error_message(error, language));
                     }
                     if let Some(usage) = &account.usage {
                         if usage.stale { ui.weak(language.text("Last known usage")); }

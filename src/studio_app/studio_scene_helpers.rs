@@ -57,7 +57,7 @@ pub(super) fn inspector_heading(ui: &mut egui::Ui, text: &str) {
         egui::RichText::new(text)
             .size(16.0)
             .strong()
-            .color(egui::Color32::WHITE),
+            .color(crate::ui::theme::on_ink()),
     );
 }
 

@@ -386,8 +386,8 @@ impl StudioApp {
         let height = ui.available_height();
 
         egui::Frame::new()
-            .fill(egui::Color32::from_rgb(21, 22, 26))
-            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 50, 57)))
+            .fill(crate::ui::theme::helper_surface())
+            .stroke(egui::Stroke::new(1.0, crate::ui::theme::helper_border()))
             .corner_radius(egui::CornerRadius::same(7))
             .inner_margin(egui::Margin::same(14))
             .show(ui, |ui| {
@@ -437,7 +437,7 @@ impl StudioApp {
                 });
                 if let Some(error) = &self.asset_error {
                     ui.add_space(8.0);
-                    ui.colored_label(egui::Color32::from_rgb(232, 119, 95), error);
+                    ui.colored_label(crate::ui::theme::danger(), error);
                 }
                 ui.add_space(12.0);
                 let grid_height = (ui.available_height() - 52.0).max(120.0);
@@ -870,7 +870,7 @@ impl StudioApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.dirty {
                     ui.colored_label(
-                        egui::Color32::from_rgb(232, 188, 95),
+                        crate::ui::theme::accent_soft(),
                         language.text("Unsaved changes"),
                     );
                 }

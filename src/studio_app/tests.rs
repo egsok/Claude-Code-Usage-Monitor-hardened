@@ -226,10 +226,7 @@ fn dashboard_keeps_dark_visuals_when_system_theme_changes() {
                 |ui| {
                     assert!(ui.visuals().dark_mode);
                     assert_eq!(ui.visuals().panel_fill, menu_surface());
-                    assert_eq!(
-                        ui.visuals().text_color(),
-                        egui::Visuals::dark().text_color()
-                    );
+                    assert_eq!(ui.visuals().text_color(), crate::ui::theme::menu_text());
                     assert_eq!(ui.spacing().item_spacing, egui::vec2(9.0, 8.0));
                 },
             );

@@ -123,12 +123,40 @@ pub(crate) fn configure_style(context: &egui::Context, language: LanguageId) {
 
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = menu_surface();
-    visuals.window_fill = egui::Color32::from_rgb(38, 38, 38);
-    visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(48, 48, 48);
-    visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(58, 58, 58);
-    visuals.widgets.active.bg_fill = egui::Color32::from_rgb(65, 54, 51);
-    visuals.selection.bg_fill = egui::Color32::from_rgb(76, 78, 84);
-    visuals.faint_bg_color = egui::Color32::from_rgb(37, 37, 37);
+    visuals.window_fill = egui::Color32::from_rgb(42, 33, 88);
+    visuals.window_stroke = egui::Stroke::new(1.0, section_border());
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, setting_separator_color());
+    visuals.widgets.noninteractive.fg_stroke.color = menu_text();
+    let strong_border = egui::Color32::from_rgb(106, 98, 114);
+    for (widget, fill, border) in [
+        (
+            &mut visuals.widgets.inactive,
+            egui::Color32::from_rgb(42, 33, 88),
+            section_border(),
+        ),
+        (
+            &mut visuals.widgets.hovered,
+            selected_menu_fill(),
+            strong_border,
+        ),
+        (&mut visuals.widgets.active, selected_menu_fill(), danger()),
+        (
+            &mut visuals.widgets.open,
+            selected_menu_fill(),
+            strong_border,
+        ),
+    ] {
+        widget.bg_fill = fill;
+        widget.weak_bg_fill = fill;
+        widget.bg_stroke = egui::Stroke::new(1.0, border);
+        widget.fg_stroke.color = menu_text();
+    }
+    visuals.selection.bg_fill = state_fill();
+    visuals.selection.stroke.color = on_ink();
+    visuals.hyperlink_color = accent_soft();
+    visuals.warn_fg_color = accent_soft();
+    visuals.error_fg_color = danger();
+    visuals.faint_bg_color = menu_hover();
     // Text edits use `extreme_bg_color`, while dropdowns and numeric fields use
     // the inactive widget surface. Keep them on the same surface so changing a
     // field type does not also change its apparent depth.
@@ -253,68 +281,89 @@ fn load_language_fonts(
     }
 }
 
+/// First ink: the one marker for the current item. Not for body text, where
+/// it falls below 4.5:1 on the wall.
 pub(crate) fn accent() -> egui::Color32 {
-    egui::Color32::from_rgb(217, 119, 87)
+    egui::Color32::from_rgb(225, 27, 118)
 }
 
-pub(crate) fn accent_hover_border() -> egui::Color32 {
-    egui::Color32::from_rgb(157, 73, 45)
+/// Second ink: enabled toggles, links and other quiet state marks.
+pub(crate) fn accent_soft() -> egui::Color32 {
+    egui::Color32::from_rgb(171, 151, 239)
+}
+
+/// Solid fill for a pressed or selected tool button.
+pub(crate) fn state_fill() -> egui::Color32 {
+    egui::Color32::from_rgb(69, 43, 166)
+}
+
+/// Text and icons on a solid ink fill.
+pub(crate) fn on_ink() -> egui::Color32 {
+    egui::Color32::from_rgb(242, 236, 220)
+}
+
+pub(crate) fn danger_fill() -> egui::Color32 {
+    egui::Color32::from_rgb(184, 18, 97)
 }
 
 pub(crate) fn menu_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(32, 32, 32)
+    egui::Color32::from_rgb(30, 22, 64)
 }
 
 pub(crate) fn muted() -> egui::Color32 {
-    egui::Color32::from_rgb(143, 146, 156)
+    egui::Color32::from_rgb(169, 158, 131)
 }
 
 pub(crate) fn selected_menu_fill() -> egui::Color32 {
-    egui::Color32::from_rgb(49, 49, 49)
+    egui::Color32::from_rgb(53, 42, 105)
 }
 
 pub(crate) fn helper_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(21, 22, 26)
+    egui::Color32::from_rgb(30, 22, 64)
 }
 
 pub(crate) fn helper_card_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(24, 25, 29)
+    egui::Color32::from_rgb(42, 33, 88)
 }
 
 pub(crate) fn helper_border() -> egui::Color32 {
-    egui::Color32::from_rgb(48, 50, 57)
+    egui::Color32::from_rgb(83, 75, 99)
 }
 
 pub(crate) fn success() -> egui::Color32 {
-    egui::Color32::from_rgb(78, 201, 143)
+    egui::Color32::from_rgb(171, 151, 239)
 }
 
 pub(crate) fn danger() -> egui::Color32 {
-    egui::Color32::from_rgb(232, 119, 95)
+    egui::Color32::from_rgb(255, 47, 136)
 }
 
 pub(crate) fn toggle_inactive() -> egui::Color32 {
-    egui::Color32::from_rgb(72, 72, 72)
+    egui::Color32::from_rgb(83, 75, 99)
 }
 
 pub(crate) fn toggle_inactive_hover() -> egui::Color32 {
-    egui::Color32::from_rgb(92, 92, 92)
+    egui::Color32::from_rgb(106, 98, 114)
 }
 
-pub(crate) fn toggle_knob() -> egui::Color32 {
-    egui::Color32::from_rgb(245, 245, 245)
+pub(crate) fn toggle_knob(enabled: bool) -> egui::Color32 {
+    if enabled {
+        menu_surface()
+    } else {
+        menu_text()
+    }
 }
 
 pub(crate) fn toggle_label() -> egui::Color32 {
-    egui::Color32::from_rgb(218, 218, 218)
+    egui::Color32::from_rgb(221, 212, 189)
 }
 
 pub(crate) fn anchor_outline() -> egui::Color32 {
-    egui::Color32::from_rgb(128, 131, 140)
+    egui::Color32::from_rgb(106, 98, 114)
 }
 
 pub(crate) fn anchor_idle_fill() -> egui::Color32 {
-    egui::Color32::from_rgb(35, 37, 42)
+    egui::Color32::from_rgb(42, 33, 88)
 }
 
 pub(crate) fn checkerboard_dark() -> egui::Color32 {
@@ -325,48 +374,44 @@ pub(crate) fn checkerboard_light() -> egui::Color32 {
     egui::Color32::from_gray(176)
 }
 
-pub(crate) fn section_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(35, 35, 35)
-}
-
 pub(crate) fn section_border() -> egui::Color32 {
-    egui::Color32::from_rgb(54, 54, 54)
+    egui::Color32::from_rgb(83, 75, 99)
 }
 
 pub(crate) fn setting_separator_color() -> egui::Color32 {
-    egui::Color32::from_rgb(53, 53, 53)
+    egui::Color32::from_rgb(61, 52, 84)
 }
 
 pub(crate) fn menu_hover() -> egui::Color32 {
-    egui::Color32::from_rgb(42, 42, 42)
+    egui::Color32::from_rgb(39, 29, 80)
 }
 
 pub(crate) fn menu_text() -> egui::Color32 {
-    egui::Color32::from_rgb(245, 245, 245)
+    egui::Color32::from_rgb(221, 212, 189)
 }
 
 pub(crate) fn asset_card_selected() -> egui::Color32 {
-    egui::Color32::from_rgb(57, 48, 46)
+    egui::Color32::from_rgb(53, 42, 105)
 }
 
 pub(crate) fn asset_card_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(31, 32, 36)
+    egui::Color32::from_rgb(42, 33, 88)
 }
 
 pub(crate) fn asset_card_border() -> egui::Color32 {
-    egui::Color32::from_rgb(55, 57, 64)
+    egui::Color32::from_rgb(83, 75, 99)
 }
 
 pub(crate) fn asset_preview_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(24, 25, 28)
+    egui::Color32::from_rgb(15, 10, 32)
 }
 
 pub(crate) fn splitter_hover_surface() -> egui::Color32 {
-    egui::Color32::from_rgb(38, 40, 46)
+    egui::Color32::from_rgb(42, 33, 88)
 }
 
 pub(crate) fn splitter_idle() -> egui::Color32 {
-    egui::Color32::from_rgb(65, 68, 76)
+    egui::Color32::from_rgb(83, 75, 99)
 }
 
 #[cfg(test)]

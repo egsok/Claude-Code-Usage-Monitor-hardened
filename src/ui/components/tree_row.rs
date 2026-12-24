@@ -27,7 +27,7 @@ pub(crate) fn selected_style<R>(
 ) -> R {
     ui.scope(|ui| {
         if selected {
-            let foreground = egui::Color32::WHITE;
+            let foreground = crate::ui::theme::on_ink();
             let visuals = ui.visuals_mut();
             visuals.override_text_color = Some(foreground);
             visuals.widgets.inactive.fg_stroke.color = foreground;
