@@ -124,8 +124,8 @@ pub fn handle_cli_mode(args: &[String]) -> bool {
     let dashboard_height = settings
         .dashboard_height
         .unwrap_or(DEFAULT_DASHBOARD_HEIGHT);
-    let dashboard_icon = eframe::icon_data::from_png_bytes(include_bytes!("icons/16x16.png"))
-        .expect("src/icons/16x16.png must be a valid PNG app icon");
+    let dashboard_icon = eframe::icon_data::from_png_bytes(include_bytes!("icons/256x256.png"))
+        .expect("src/icons/256x256.png must be a valid PNG app icon");
     let result = if args.iter().any(|arg| arg == "--dashboard-warp") {
         warp::run(
             dashboard_width,
