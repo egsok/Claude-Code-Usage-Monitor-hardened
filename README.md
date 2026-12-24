@@ -182,6 +182,21 @@ on each monitor, signed updates and its own themes. Details are in the
 [integration notes](docs/UPSTREAM-V2.23-INTEGRATION.md). Up to 2.23.9 it was called
 Claude Code Usage Monitor — Hardened.
 
+## Author
+
+Built by [Egor Sokolov](https://egorsokolov.ru/): 10 years in product (Sberbank, Rolf,
+Claustrophobia), now building tools with AI agents. I write about it in Russian in my
+Telegram channel «Нейросеть не виновата».
+
+[![Telegram: Нейросеть не виновата](https://img.shields.io/badge/Telegram-%D0%9D%D0%B5%D0%B9%D1%80%D0%BE%D1%81%D0%B5%D1%82%D1%8C%20%D0%BD%D0%B5%20%D0%B2%D0%B8%D0%BD%D0%BE%D0%B2%D0%B0%D1%82%D0%B0-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/+ENz-Q2RhiR0xZWEy)
+
+My other open-source tools:
+
+- [plan-tango](https://github.com/egsok/plan-tango): a Claude ↔ Codex plan-review loop for Claude Code.
+- [press-1](https://github.com/egsok/press-1): answer Claude Code's permission prompts with one key, from any window.
+- [klava-nevinovata](https://github.com/egsok/klava-nevinovata): offline speech-to-text tuned for Russian IT, a fork of Handy.
+- [napotom](https://github.com/egsok/napotom): a desktop video downloader with a queue, built on yt-dlp.
+
 ## License
 
 [MIT](LICENSE). Licenses of the bundled libraries, fonts and icons are in
