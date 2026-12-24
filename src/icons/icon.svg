@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="53" fill="#f2ecdc"/>
+  <clipPath id="bar0"><rect x="40" y="44" width="176" height="44" rx="14"/></clipPath>
+  <g clip-path="url(#bar0)"><path fill="#b9a8dc" d="M40 44h176v44h-176z"/><path fill="#2c1a72" d="M40 44h140v44h-140z"/></g>
+  <clipPath id="bar1"><rect x="40" y="106" width="176" height="44" rx="14"/></clipPath>
+  <g clip-path="url(#bar1)"><path fill="#b9a8dc" d="M40 106h176v44h-176z"/><path fill="#e11b76" d="M40 106h72v44h-72z"/></g>
+  <clipPath id="bar2"><rect x="40" y="168" width="176" height="44" rx="14"/></clipPath>
+  <g clip-path="url(#bar2)"><path fill="#b9a8dc" d="M40 168h176v44h-176z"/><path fill="#2c1a72" d="M40 168h108v44h-108z"/></g>
+</svg>

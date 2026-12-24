@@ -1,3 +1,5 @@
+<img src="src/icons/icon.svg" width="96" alt="">
+
 # Limitik
 
 **AI limits in your Windows taskbar.** По-русски — Лимитик, лимиты нейросетей в панели задач.
