@@ -944,6 +944,135 @@ fn grid_timers_fit_all_languages_and_scales() {
     FIXED_RENDER.set(None);
 }
 
+/// A tracked Claude account without a reading, beside live Codex and Gemini.
+fn without_claude_reading(
+    error: Option<crate::poller::PollError>,
+) -> (std::time::SystemTime, AppUsageData) {
+    let (now, base) = compact_readings();
+    let mut data: AppUsageData = base
+        .iter()
+        .filter(|(provider, _)| *provider != ProviderId::Claude)
+        .map(|(provider, usage)| (provider, usage.clone()))
+        .collect();
+    data.accounts.push(crate::models::AccountUsage {
+        provider: ProviderId::Claude,
+        profile: Default::default(),
+        source_signature: "fixture".into(),
+        source_path: None,
+        usage: None,
+        error,
+        selected: true,
+    });
+    (now, data)
+}
+
+#[test]
+fn claude_keeps_its_rows_while_a_new_login_has_no_reading() {
+    use crate::poller::PollError;
+    let mut graphite = icons();
+    graphite.apply_icon_grid_palette(IconGridPalette::Graphite);
+    let mut mono = icons();
+    mono.apply_icon_grid_palette(IconGridPalette::FullGraphite);
+    for (palette, theme) in [("colour", icons()), ("graphite", graphite), ("mono", mono)] {
+        let root = &theme.surfaces[0];
+        for (case, error, enabled, selected, waits) in [
+            ("pending", None, true, true, true),
+            ("failed", Some(PollError::RequestFailed), true, true, true),
+            ("busy", Some(PollError::HttpStatus(429)), true, true, true),
+            ("expired", Some(PollError::TokenExpired), true, true, true),
+            (
+                "signed-out",
+                Some(PollError::NoCredentials),
+                true,
+                true,
+                false,
+            ),
+            (
+                "disabled",
+                Some(PollError::RequestFailed),
+                false,
+                true,
+                false,
+            ),
+            ("other", Some(PollError::RequestFailed), true, false, false),
+        ] {
+            let (now, mut data) = without_claude_reading(error);
+            data.accounts[0].selected = selected;
+            for (dark, countdown) in [(true, false), (true, true), (false, false), (false, true)] {
+                FIXED_RENDER.set(Some((now, dark)));
+                let runtime = ThemeRuntime::new(enabled, true, true).with_countdown(countdown);
+                let (width, height) = resolve_surface_size(&theme, 0, Some(&data), runtime);
+                let canvas = Canvas {
+                    width,
+                    height,
+                    ..Default::default()
+                };
+                let (layers, warnings) =
+                    resolve_objects_for(root, &canvas, &root.children, Some(&data), runtime);
+                assert!(warnings.is_empty(), "{case}: {warnings:?}");
+                let context = DataContext::from_usage_with_runtime(Some(&data), &canvas, runtime);
+                let claude: Vec<_> = layers
+                    .iter()
+                    .filter(|l| l.source.id.contains("claude-"))
+                    .collect();
+                assert_eq!(!claude.is_empty(), waits, "{case}");
+                // Old saved copies draw 0% for any visible row, so their
+                // variables must keep hiding a service without a reading.
+                assert_eq!(context.get("grid.claude.session.visible"), Some(0.0));
+                assert_eq!(context.get("grid.columns"), Some(1.0));
+                if waits {
+                    let mut ids: Vec<_> = claude
+                        .iter()
+                        .map(|l| l.source.id.rsplit_once('-').unwrap().0)
+                        .collect();
+                    ids.sort_unstable();
+                    assert_eq!(
+                        ids,
+                        [
+                            "claude-session-segments",
+                            "claude-weekly-segments",
+                            "mark-claude-session",
+                            "mark-claude-weekly",
+                            "missing-claude-session",
+                            "missing-claude-weekly",
+                            "period-claude-session",
+                            "period-claude-weekly",
+                        ],
+                        "{case}"
+                    );
+                    for layer in claude {
+                        match &layer.source.content {
+                            SceneContent::Text { template, .. }
+                                if layer.source.id.starts_with("missing-") =>
+                            {
+                                assert_eq!(format_template(template, &context), "--");
+                            }
+                            SceneContent::Progress { value, .. } => {
+                                assert_eq!(evaluate(&value.0, &context).unwrap(), 0.0);
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+                for scale in [1.0, 1.25, 1.5, 2.0] {
+                    let image = render_theme_surface_with_runtime_at_scale(
+                        &theme,
+                        0,
+                        Some(&data),
+                        runtime,
+                        scale,
+                    );
+                    assert!(image.warnings.is_empty(), "{:?}", image.warnings);
+                    if case == "failed" && !countdown {
+                        save_preview(&image, dark, &format!("waiting-{palette}-{dark}-{scale}"));
+                    }
+                }
+                FIXED_RENDER.set(None);
+            }
+        }
+    }
+}
+
 fn save_preview(image: &RenderedTheme, dark: bool, name: &str) {
     if let Some(dir) = std::env::var_os("LIMITS_ICON_SNAPSHOTS") {
         let preview = image::RgbImage::from_fn(image.width, image.height, |x, y| {

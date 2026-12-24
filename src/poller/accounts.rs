@@ -3,6 +3,9 @@ use crate::accounts::{fingerprint, AccountProfile, AccountSettings};
 use crate::models::AccountUsage;
 use std::path::PathBuf;
 
+/// Lets the provider finish replacing its login before the single retry.
+const ROTATION_RETRY_DELAY: Duration = Duration::from_millis(if cfg!(test) { 250 } else { 3_000 });
+
 #[derive(Clone)]
 struct Target {
     provider: ProviderId,
@@ -196,14 +199,9 @@ where
                         target.path
                     )
                 });
-                let attempts = if paused_error.is_some() {
-                    0
-                } else if target.provider == ProviderId::Claude {
-                    1
-                } else {
-                    2
-                };
-                for _ in 0..attempts {
+                let attempts = if paused_error.is_some() { 0 } else { 2 };
+                let mut rotated = false;
+                for attempt in 1..=attempts {
                     result = match &target.path {
                         Err(_) => Err(PollError::NoCredentials),
                         Ok(path) => poll(target.provider, path.as_deref()).map(stamp_success),
@@ -212,25 +210,50 @@ where
                     if signature == current_signature {
                         break;
                     }
-                    // Claude waits for the next cycle after rotation; never associate
-                    // a response (or a stale reading) with replaced credentials.
+                    // Server pauses are tracked per token. A new token must not
+                    // ask again early, so leave this retry to the next cycle.
+                    let server_pause = matches!(
+                        result,
+                        Err(error @ PollError::HttpStatus(_)) if error.is_transient()
+                    );
+                    // Never associate a response (or a stale reading) with
+                    // replaced credentials.
                     signature = current_signature;
+                    result = Err(PollError::RequestFailed);
+                    if target.provider == ProviderId::Claude && attempt < attempts {
+                        if server_pause {
+                            break;
+                        }
+                        rotated = true;
+                        // Withdraw the old login's figures while waiting.
+                        for target in group {
+                            let _ = sender.send((index, target.clone(), signature.clone(), None));
+                        }
+                        std::thread::sleep(ROTATION_RETRY_DELAY);
+                        signature = target.signature();
+                    }
+                }
+                // A login still being written looks signed out. Let the next
+                // cycle decide.
+                if rotated && result == Err(PollError::NoCredentials) {
                     result = Err(PollError::RequestFailed);
                 }
                 for target in group {
-                    let _ = sender.send((index, target.clone(), signature.clone(), result.clone()));
+                    let result = Some(result.clone());
+                    let _ = sender.send((index, target.clone(), signature.clone(), result));
                 }
             });
         }
         drop(sender);
         receiver
             .into_iter()
-            .inspect(|(_, target, signature, result)| {
+            .filter_map(|(index, target, signature, result)| {
                 let mut update = AppUsageData::default();
-                append_account_result(&mut update, target, signature, result);
+                append_account_result(&mut update, &target, &signature, result.as_ref());
                 if !update.is_empty() || !update.accounts.is_empty() {
                     on_progress(update);
                 }
+                Some((index, target, signature, result?))
             })
             .collect::<Vec<_>>()
     });
@@ -271,7 +294,7 @@ where
                 error: *error,
             });
         }
-        append_account_result(&mut data, &target, &signature, &result);
+        append_account_result(&mut data, &target, &signature, Some(&result));
     }
     data.select_accounts(settings);
     // Account failures are data too: publish their status to the dashboard,
@@ -282,11 +305,12 @@ where
     }
 }
 
+/// `None` is a changed login that has not answered yet.
 fn append_account_result(
     data: &mut AppUsageData,
     target: &Target,
     signature: &str,
-    result: &Result<UsageData, PollError>,
+    result: Option<&Result<UsageData, PollError>>,
 ) {
     if let Some(profile) = &target.profile {
         data.accounts.push(AccountUsage {
@@ -294,11 +318,11 @@ fn append_account_result(
             profile: profile.clone(),
             source_signature: signature.to_string(),
             source_path: target.path.as_ref().ok().cloned().flatten(),
-            usage: result.as_ref().ok().cloned(),
-            error: result.as_ref().err().copied(),
+            usage: result.and_then(|result| result.as_ref().ok()).cloned(),
+            error: result.and_then(|result| result.as_ref().err()).copied(),
             selected: false,
         });
-    } else if let Ok(usage) = result {
+    } else if let Some(Ok(usage)) = result {
         data.insert(target.provider, usage.clone());
     }
 }
@@ -936,51 +960,70 @@ mod tests {
         assert!(peak.load(Ordering::SeqCst) <= MAX_CONCURRENT_PROVIDER_POLLS);
     }
 
-    #[test]
-    fn claude_rotation_discards_old_response_and_waits_for_next_cycle() {
-        let directory = std::env::temp_dir().join(format!(
-            "usage-account-test-{}-{}",
-            std::process::id(),
-            SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap()
-                .as_nanos()
-        ));
-        std::fs::create_dir(&directory).unwrap();
-        let path = directory.join(".credentials.json");
+    /// One profile backed by a real fixture file, so rotation is detected the
+    /// same way as in production. No login data is involved.
+    fn rotation_fixture() -> (tempfile::TempDir, PathBuf, AccountSettings) {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join(".credentials.json");
         std::fs::write(&path, "fixture before rotation").unwrap();
         let mut settings = settings();
         settings.claude.profiles.truncate(1);
-        settings.claude.profiles[0].config_dir = directory.to_string_lossy().into_owned();
+        settings.claude.selected = "personal".into();
+        settings.claude.profiles[0].config_dir = directory.path().to_string_lossy().into_owned();
+        (directory, path, settings)
+    }
+
+    fn rotate(path: &std::path::Path, step: usize) {
+        std::fs::write(path, "rotated fixture ".repeat(step + 2)).unwrap();
+    }
+
+    #[test]
+    fn claude_rotation_retries_once_and_never_shows_the_old_login() {
+        let (_directory, path, settings) = rotation_fixture();
+        let enabled = ProviderSet::default();
+        let previous = poll_accounts_with(enabled, &settings, |_, _| Ok(usage(10.0))).unwrap();
+        assert!(previous.get(ProviderId::Claude).is_some());
         let calls = AtomicUsize::new(0);
-        let data = poll_accounts_with(ProviderSet::default(), &settings, |_, _| {
-            if calls.fetch_add(1, Ordering::SeqCst) == 0 {
-                std::fs::write(&path, "fixture after token rotation, different length").unwrap();
-                Ok(usage(10.0))
-            } else {
-                Ok(usage(80.0))
-            }
-        })
-        .unwrap();
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
-        assert!(data.get(ProviderId::Claude).is_none());
-        assert_eq!(data.accounts[0].error, Some(PollError::RequestFailed));
-        let data = poll_accounts_with_history(
-            ProviderSet::default(),
+        let mut visible = previous.clone();
+        let mut shown = Vec::new();
+        let data = poll_accounts_with_progress(
+            enabled,
             &settings,
-            Some(&data),
+            Some(&previous),
             false,
             |_, _| {
-                calls.fetch_add(1, Ordering::SeqCst);
-                Ok(usage(80.0))
+                let call = calls.fetch_add(1, Ordering::SeqCst);
+                if call == 0 {
+                    rotate(&path, call);
+                    Ok(usage(11.0))
+                } else {
+                    Ok(usage(80.0))
+                }
+            },
+            |update| {
+                visible = merge_poll_progress(update, &visible, &settings);
+                assert_eq!(visible.accounts.len(), 1, "the account must stay listed");
+                assert!(visible.accounts[0].selected);
+                assert_eq!(visible.accounts[0].error, None);
+                shown.push(
+                    visible
+                        .get(ProviderId::Claude)
+                        .map(|usage| usage.session.percentage),
+                );
+                if shown.len() == 1 {
+                    // A login written in several steps must not use up the retry.
+                    rotate(&path, 5);
+                }
             },
         )
         .unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(shown, [None, Some(80.0)]);
         assert_eq!(
             data.get(ProviderId::Claude).unwrap().session.percentage,
             80.0
         );
+        assert_eq!(data.accounts.len(), 1);
         assert_eq!(data.accounts[0].source_signature, file_signature(&path));
         let mut cached = data;
         std::fs::write(&path, "another login").unwrap();
@@ -988,7 +1031,115 @@ mod tests {
         cached.select_accounts(&settings);
         assert!(cached.get(ProviderId::Claude).is_none());
         assert!(cached.accounts[0].usage.is_none());
-        std::fs::remove_file(path).unwrap();
-        std::fs::remove_dir(directory).unwrap();
+    }
+
+    #[test]
+    fn claude_login_changing_on_every_attempt_is_polled_at_most_twice_per_cycle() {
+        let (_directory, path, settings) = rotation_fixture();
+        let enabled = ProviderSet::default();
+        let previous = poll_accounts_with(enabled, &settings, |_, _| Ok(usage(10.0))).unwrap();
+        let calls = AtomicUsize::new(0);
+        let fresh =
+            poll_accounts_with_history(enabled, &settings, Some(&previous), false, |_, _| {
+                rotate(&path, calls.fetch_add(1, Ordering::SeqCst));
+                Ok(usage(11.0))
+            })
+            .unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        let mut data = carry_forward_failures(fresh, &previous, enabled);
+        data.select_accounts(&settings);
+        assert!(data.get(ProviderId::Claude).is_none());
+        assert!(data.accounts[0].usage.is_none());
+        assert_eq!(data.accounts[0].error, Some(PollError::RequestFailed));
+        // The next request waits for the ordinary interval.
+        assert_eq!(account_retry_delay_ms(&data, 1, 300_000), Some(300_000));
+    }
+
+    #[test]
+    fn claude_rotation_never_retries_early_past_a_server_pause() {
+        for status in [429, 500, 503] {
+            let (_directory, path, settings) = rotation_fixture();
+            let calls = AtomicUsize::new(0);
+            let data = poll_accounts_with(ProviderSet::default(), &settings, |_, _| {
+                rotate(&path, calls.fetch_add(1, Ordering::SeqCst));
+                Err(PollError::HttpStatus(status))
+            })
+            .unwrap();
+            // Retry-After is tracked per token, so a new token must not be
+            // used to ask again before the pause is over.
+            assert_eq!(calls.load(Ordering::SeqCst), 1, "HTTP {status}");
+            assert_eq!(data.accounts[0].error, Some(PollError::RequestFailed));
+        }
+        // The new login's own pause is reported and ends the cycle.
+        let (_directory, path, settings) = rotation_fixture();
+        let calls = AtomicUsize::new(0);
+        let data = poll_accounts_with(ProviderSet::default(), &settings, |_, _| {
+            if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                rotate(&path, 0);
+                Err(PollError::HttpStatus(401))
+            } else {
+                Err(PollError::HttpStatus(429))
+            }
+        })
+        .unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(data.accounts[0].error, Some(PollError::HttpStatus(429)));
+    }
+
+    #[test]
+    fn half_written_claude_login_is_not_reported_as_signed_out() {
+        let (_directory, path, settings) = rotation_fixture();
+        let calls = AtomicUsize::new(0);
+        let data = poll_accounts_with(ProviderSet::default(), &settings, |_, _| {
+            if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                rotate(&path, 0);
+            }
+            Err(PollError::NoCredentials)
+        })
+        .unwrap();
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert_eq!(data.accounts[0].error, Some(PollError::RequestFailed));
+        // A login that is still missing next time really is signed out.
+        let data = poll_accounts_with_history(
+            ProviderSet::default(),
+            &settings,
+            Some(&data),
+            false,
+            |_, _| Err(PollError::NoCredentials),
+        )
+        .unwrap();
+        assert_eq!(data.accounts[0].error, Some(PollError::NoCredentials));
+    }
+
+    #[test]
+    fn claude_rotation_leaves_the_other_account_alone() {
+        let (_directory, path, mut settings) = rotation_fixture();
+        settings.claude.profiles.push(AccountProfile {
+            id: "work".into(),
+            name: "work".into(),
+            config_dir: "C:\\account-tests\\work".into(),
+            ..Default::default()
+        });
+        let work_calls = AtomicUsize::new(0);
+        let calls = AtomicUsize::new(0);
+        let data = poll_accounts_with(ProviderSet::default(), &settings, |_, source| {
+            if source != Some(path.as_path()) {
+                work_calls.fetch_add(1, Ordering::SeqCst);
+                return Ok(usage(25.0));
+            }
+            rotate(&path, calls.fetch_add(1, Ordering::SeqCst));
+            Ok(usage(11.0))
+        })
+        .unwrap();
+        assert_eq!(work_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+        assert!(data.get(ProviderId::Claude).is_none());
+        let work = data
+            .accounts
+            .iter()
+            .find(|a| a.profile.id == "work")
+            .unwrap();
+        assert_eq!(work.usage.as_ref().unwrap().session.percentage, 25.0);
+        assert_eq!(work.error, None);
     }
 }

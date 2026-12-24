@@ -10,7 +10,7 @@ pub fn theme(variant: Option<&str>) -> Value {
     theme["name"] = spec["name"].clone();
     let root = &mut theme["surfaces"][0];
     root["name"] = spec["description"].clone();
-    root["width"] = json!("4 + max(1, grid.columns) * 150");
+    root["width"] = json!("4 + max(1, cells.columns) * 150");
     let mut layers = Vec::new();
     if variant.is_none() {
         layers.push(spec["divider"].clone());
@@ -37,7 +37,7 @@ pub fn theme(variant: Option<&str>) -> Value {
         ] {
             layers.push(json!({
                 "id": format!("{part}-{mode}"), "name": part,
-                "render": format!("{condition} && !grid.columns"),
+                "render": format!("{condition} && !cells.columns"),
                 "x": "9", "y": y, "width": "136", "height": "15",
                 "mouse_events": {"click": "show_dashboard()"},
                 "content": text(caption, "center", &palette["label"])
@@ -47,7 +47,7 @@ pub fn theme(variant: Option<&str>) -> Value {
             let service = provider.rsplit('.').next().unwrap();
             for &window in windows {
                 let key = format!("{provider}.{window}");
-                let slot = format!("grid.{key}");
+                let slot = format!("cells.{key}");
                 let kind = match window {
                     "model.fable" => "fable",
                     "five_hour" => "session",
@@ -77,6 +77,13 @@ pub fn theme(variant: Option<&str>) -> Value {
                     _ => format!("{provider}.stale"),
                 };
                 let render = format!("{condition} && {slot}.visible");
+                // Only these rows are held for a new login without a reading.
+                let can_wait = matches!(key.as_str(), "claude.session" | "claude.weekly");
+                let known_reading = if can_wait {
+                    format!("{render} && !{slot}.waiting")
+                } else {
+                    render.clone()
+                };
                 let layer = |part: &str, x: f64, width: u32| {
                     // The tilde flags old readings. Keep the service and gauge legible.
                     // Missing resets are quieter on dark taskbars only. Service
@@ -144,7 +151,11 @@ pub fn theme(variant: Option<&str>) -> Value {
                 bar["y"] = json!(format!("{slot}.y + 1"));
                 bar["height"] = json!("11");
                 bar["content"] = spec["segments"].clone();
-                bar["content"]["value"] = json!(format!("{key}.display"));
+                bar["content"]["value"] = json!(if can_wait {
+                    format!("if({slot}.waiting, 0, {key}.display)")
+                } else {
+                    format!("{key}.display")
+                });
                 bar["content"]["fill"] = json!({"color": ink.get("fill").unwrap_or(value)});
                 bar["content"]["track"] = json!({"color": palette["track"]});
                 layers.push(bar);
@@ -156,11 +167,18 @@ pub fn theme(variant: Option<&str>) -> Value {
                 }
                 // Anchor both numbers to the separator. Shorter times leave
                 // the extra space between columns, outside the reading.
+                if can_wait {
+                    let mut missing = layer("missing", 75.0, 30);
+                    missing["render"] = json!(format!("{render} && {slot}.waiting"));
+                    missing["content"] = reading("--", "right");
+                    layers.push(missing);
+                }
                 let mut badge = layer("value", 75.0, 30);
+                badge["render"] = json!(known_reading);
                 badge["content"] = reading(&format!("{{{key}.display:percent}}"), "right");
                 layers.push(badge);
                 let mut dot = layer("dot", 105.0, 8);
-                dot["render"] = json!(format!("{render} && !({stale})"));
+                dot["render"] = json!(format!("{known_reading} && !({stale})"));
                 dot["content"] = reading("·", "center");
                 layers.push(dot);
                 let mut marker = layer("stale", 105.5, 8);
@@ -197,7 +215,7 @@ pub fn theme(variant: Option<&str>) -> Value {
                 elapsed["content"] = reading(now, "left");
                 layers.push(elapsed);
                 let mut unknown = layer("unknown", 113.0, 31);
-                unknown["render"] = json!(format!("{render} && {key}.reset.unix <= 0"));
+                unknown["render"] = json!(format!("{known_reading} && {key}.reset.unix <= 0"));
                 unknown["content"] = reading("--", "left");
                 layers.push(unknown);
             }

@@ -1686,7 +1686,16 @@ impl DataContext {
             context.insert_provider("antigravity.external", None, false, runtime.countdown);
             context.insert_provider("active", None, false, runtime.countdown);
         }
-        context.insert_icon_layout(runtime);
+        // A selected Claude login without a reading, unless it is signed out.
+        let claude_waiting = data.is_some_and(|data| {
+            data.accounts.iter().any(|account| {
+                account.provider == ProviderId::Claude
+                    && account.selected
+                    && account.usage.is_none()
+                    && account.error != Some(crate::poller::PollError::NoCredentials)
+            })
+        });
+        context.insert_icon_layout(runtime, claude_waiting);
         context
     }
 

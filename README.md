@@ -83,7 +83,8 @@ Environment variables and other details are in the [user guide](USER_GUIDE.md#pr
 - **It does not spend your limits.** Claude usage comes only from
   `GET /api/oauth/usage`, never from test messages. Limitik does not launch agent CLIs.
 - **It does not hammer the services.** Automatic refreshes wait at least the interval
-  you set, and every refresh respects the server's `Retry-After`.
+  you set. The one exception is a single repeat when the Claude login changes during
+  a refresh. Every refresh respects the server's `Retry-After`.
 
 Apart from the services, Limitik contacts GitHub to check for new versions.
 

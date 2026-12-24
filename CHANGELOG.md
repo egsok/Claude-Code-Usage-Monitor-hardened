@@ -4,6 +4,15 @@ Notable changes to Limitik (formerly Claude Code Usage Monitor) are documented h
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
+## [Unreleased]
+
+### Fixed
+
+- Keep Claude in Icon Grid when its login changes during a refresh. The rows show
+  `--` instead of disappearing, and never the previous login's figures.
+- Ask Claude again once, three seconds after such a change, instead of waiting for
+  the next refresh. There is no early retry after HTTP 429 or a server error.
+
 ## [2.24.0] - 2026-12-24
 
 - Rename the app to Limitik and the repository to egsok/limitik. The EXE name,
