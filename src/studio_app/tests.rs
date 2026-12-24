@@ -1833,7 +1833,11 @@ fn version_text_and_trailing_icon_share_one_update_button() {
             run_test_ui(&context, egui::RawInput::default(), |ui| {
                 rect = footer_button(&mut app, ui).rect;
             });
-            let footer_space = DEFAULT_MENU_WIDTH - 16.0 - 36.0 * 98.0 / 96.0 - 4.0;
+            use crate::ui::components::navigation::{
+                FOOTER_TEXT_LEFT, GITHUB_LINK_SIZE, VERSION_PADDING,
+            };
+            let footer_space =
+                DEFAULT_MENU_WIDTH - 16.0 - GITHUB_LINK_SIZE - (FOOTER_TEXT_LEFT - VERSION_PADDING);
             assert!(
                 rect.width() <= footer_space,
                 "version button overflows footer: {rect:?}"

@@ -39,6 +39,9 @@ const UI_FALLBACK_FONT_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/
 /// | U+F005    | Cursor      | Lobe Icons (MIT)                       |
 /// | U+F006    | Grok        | Lobe Icons (MIT)                       |
 /// | U+F007    | Copilot     | Lobe Icons (MIT)                       |
+/// | U+F008    | limitik     | Unbounded SemiBold outlines (OFL-1.1)  |
+///
+/// The wordmark is the one mark that is not square. `tools/wordmark.py` draws it.
 ///
 /// Those licences cover the path data. The logos remain the trademarks of their
 /// owners and identify the provider a setting belongs to.
@@ -47,6 +50,9 @@ const BRAND_MARK_FONT_BYTES: &[u8] = include_bytes!("../icons/brand-marks.ttf");
 /// Private-use codepoint of the GitHub mark. Lucide's own glyphs sit below
 /// U+E800, so this cannot collide with the generated subset.
 pub(crate) const GITHUB_MARK_GLYPH: char = '\u{f000}';
+
+/// Private-use codepoint of the "limitik" wordmark.
+pub(crate) const WORDMARK_GLYPH: char = '\u{f008}';
 
 /// Private-use codepoint of a provider's brand mark, mapped as documented on
 /// [`BRAND_MARK_FONT_BYTES`]. Adding a provider means drawing its mark into the
@@ -291,6 +297,11 @@ pub(crate) fn accent() -> egui::Color32 {
     egui::Color32::from_rgb(225, 27, 118)
 }
 
+/// Unfilled part of the bars in the product mark.
+pub(crate) fn logo_track() -> egui::Color32 {
+    egui::Color32::from_rgb(74, 63, 125)
+}
+
 /// Second ink: enabled toggles, links and other quiet state marks.
 pub(crate) fn accent_soft() -> egui::Color32 {
     egui::Color32::from_rgb(171, 151, 239)
@@ -431,11 +442,13 @@ mod tests {
         configure_style(&context, LanguageId::English);
         let font = egui::FontId::new(24.0, egui::FontFamily::Name("lucide".into()));
 
-        let marks = std::iter::once(("github", GITHUB_MARK_GLYPH)).chain(
-            ProviderId::ALL
-                .into_iter()
-                .map(|provider| (provider.descriptor().key, provider_mark_glyph(provider))),
-        );
+        let marks = [("github", GITHUB_MARK_GLYPH), ("limitik", WORDMARK_GLYPH)]
+            .into_iter()
+            .chain(
+                ProviderId::ALL
+                    .into_iter()
+                    .map(|provider| (provider.descriptor().key, provider_mark_glyph(provider))),
+            );
         for (name, mark) in marks {
             let mut glyph = None;
             let mut output = context.run_ui(egui::RawInput::default(), |ui| {
@@ -464,7 +477,7 @@ mod tests {
         let mut marks = ProviderId::ALL
             .into_iter()
             .map(provider_mark_glyph)
-            .chain(std::iter::once(GITHUB_MARK_GLYPH))
+            .chain([GITHUB_MARK_GLYPH, WORDMARK_GLYPH])
             .collect::<Vec<_>>();
         let total = marks.len();
         marks.sort_unstable();

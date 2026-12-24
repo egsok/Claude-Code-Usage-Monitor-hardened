@@ -14,7 +14,7 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
   new names once. Names, images and edits changed by the user are kept.
 - Add a new app icon for the EXE, tray and dashboard.
 - Repaint the settings window, Theme Studio and dialogs in a violet palette.
-  The layout and the preview canvas stay the same.
+  The preview canvas stays neutral. Show the Limitik mark beside the version.
 - Remove the experimental prefix from tray tooltips.
 - List third-party licenses and state that the project is independent.
 

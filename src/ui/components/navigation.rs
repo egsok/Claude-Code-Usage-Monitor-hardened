@@ -1,8 +1,79 @@
 use eframe::egui;
 
-use crate::ui::theme::{accent, menu_hover, menu_text, selected_menu_fill, GITHUB_MARK_GLYPH};
+use crate::ui::theme::{
+    accent, logo_track, menu_hover, menu_text, muted, selected_menu_fill, GITHUB_MARK_GLYPH,
+    WORDMARK_GLYPH,
+};
+use crate::ui::tokens::CONTROL_HEIGHT;
 
 pub(crate) const ITEM_HEIGHT: f32 = 36.0;
+
+pub(crate) const FOOTER_HEIGHT: f32 = 46.0;
+/// Left edge of the wordmark and version, right of the three bars.
+pub(crate) const FOOTER_TEXT_LEFT: f32 = 37.0;
+/// The version button pads its text by this much; undo it to align the text.
+pub(crate) const VERSION_PADDING: f32 = 5.0;
+pub(crate) const GITHUB_LINK_SIZE: f32 = 24.0;
+const GITHUB_MARK_SIZE: f32 = 18.0;
+
+/// Product mark, wordmark and version, with a small repository link beside them.
+pub(crate) fn brand_footer(ui: &mut egui::Ui, url: &str, version: impl FnOnce(&mut egui::Ui)) {
+    let (rect, _) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), FOOTER_HEIGHT),
+        egui::Sense::hover(),
+    );
+    // Optical centre of the wordmark and version taken together.
+    let middle = rect.center().y - 2.5;
+    paint_product_mark(ui.painter(), egui::pos2(rect.left(), middle - 13.5));
+    let text_left = rect.left() + FOOTER_TEXT_LEFT;
+    ui.painter().text(
+        egui::pos2(text_left, rect.top() + 18.0),
+        egui::Align2::LEFT_BOTTOM,
+        WORDMARK_GLYPH,
+        egui::FontId::new(16.0, egui::FontFamily::Name("lucide".into())),
+        menu_text(),
+    );
+    let github = egui::Rect::from_center_size(
+        egui::pos2(rect.right() - GITHUB_LINK_SIZE / 2.0, middle),
+        egui::Vec2::splat(GITHUB_LINK_SIZE),
+    );
+    let version_rect = egui::Rect::from_min_max(
+        egui::pos2(text_left - VERSION_PADDING, rect.bottom() - CONTROL_HEIGHT),
+        egui::pos2(github.left(), rect.bottom()),
+    );
+    ui.scope_builder(egui::UiBuilder::new().max_rect(version_rect), version);
+    ui.scope_builder(egui::UiBuilder::new().max_rect(github), |ui| {
+        github_link(ui, url)
+    });
+}
+
+/// The app icon's three bars without its light plate, for the dark window.
+fn paint_product_mark(painter: &egui::Painter, origin: egui::Pos2) {
+    const WIDTH: f32 = 28.0;
+    const HEIGHT: f32 = 7.0;
+    const STEP: f32 = 10.0;
+    for (row, (fill, color)) in [(22.0, menu_text()), (11.0, accent()), (17.0, menu_text())]
+        .into_iter()
+        .enumerate()
+    {
+        let min = origin + egui::vec2(0.0, row as f32 * STEP);
+        painter.rect_filled(
+            egui::Rect::from_min_size(min, egui::vec2(WIDTH, HEIGHT)),
+            2.0,
+            logo_track(),
+        );
+        painter.rect_filled(
+            egui::Rect::from_min_size(min, egui::vec2(fill, HEIGHT)),
+            egui::CornerRadius {
+                nw: 2,
+                sw: 2,
+                ne: 0,
+                se: 0,
+            },
+            color,
+        );
+    }
+}
 
 pub(crate) fn navigation_item(ui: &mut egui::Ui, selected: bool, title: &str) -> egui::Response {
     let (rect, response) = ui.allocate_exact_size(
@@ -36,7 +107,7 @@ pub(crate) fn navigation_item(ui: &mut egui::Ui, selected: bool, title: &str) ->
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
-pub(crate) fn github_link(ui: &mut egui::Ui, url: &str) -> egui::Response {
+fn github_link(ui: &mut egui::Ui, url: &str) -> egui::Response {
     github_link_with(ui, url, |url| {
         crate::native_interop::open_web_url(None, url)
     })
@@ -48,13 +119,17 @@ fn github_link_with(
     open: impl FnOnce(&str) -> bool,
 ) -> egui::Response {
     let (rect, response) =
-        ui.allocate_exact_size(egui::vec2(ITEM_HEIGHT, ITEM_HEIGHT), egui::Sense::click());
+        ui.allocate_exact_size(egui::Vec2::splat(GITHUB_LINK_SIZE), egui::Sense::click());
     ui.painter().text(
         rect.center(),
         egui::Align2::CENTER_CENTER,
         GITHUB_MARK_GLYPH,
-        egui::FontId::new(ITEM_HEIGHT, egui::FontFamily::Name("lucide".into())),
-        menu_text(),
+        egui::FontId::new(GITHUB_MARK_SIZE, egui::FontFamily::Name("lucide".into())),
+        if response.hovered() {
+            menu_text()
+        } else {
+            muted()
+        },
     );
     let response = response
         .on_hover_cursor(egui::CursorIcon::PointingHand)
@@ -104,30 +179,12 @@ mod tests {
         assert_eq!(opened, [url]);
     }
 
-    #[test]
-    fn github_link_matches_navigation_item_height() {
-        let context = egui::Context::default();
-        crate::ui::theme::configure_style(&context, crate::localization::LanguageId::English);
-        let mut heights = [0.0; 2];
-        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
-            ui.set_width(134.0);
-            heights[0] = navigation_item(ui, false, "Settings").rect.height();
-            heights[1] = github_link(ui, "https://github.com/example/repository")
-                .rect
-                .height();
-        });
-        output.textures_delta.clear();
-
-        assert_eq!(heights, [ITEM_HEIGHT; 2]);
-    }
-
-    /// The navigation link is the only caller that sizes a mark to the full
-    /// item height, so check that path resolves to a real glyph as well.
+    /// Check that the footer's size resolves to a real glyph as well.
     #[test]
     fn github_mark_glyph_rasterizes_from_the_lucide_family() {
         let context = egui::Context::default();
         crate::ui::theme::configure_style(&context, crate::localization::LanguageId::English);
-        let font = egui::FontId::new(ITEM_HEIGHT, egui::FontFamily::Name("lucide".into()));
+        let font = egui::FontId::new(GITHUB_MARK_SIZE, egui::FontFamily::Name("lucide".into()));
 
         let mut glyph = None;
         let mut output = context.run_ui(egui::RawInput::default(), |ui| {

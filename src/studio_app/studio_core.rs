@@ -1011,7 +1011,7 @@ impl StudioApp {
                     let version = version_label();
                     let background = ui.painter().add(egui::Shape::Noop);
                     let button = egui::WidgetAtom::new((
-                        egui::RichText::new(&version).size(16.0).color(muted()),
+                        egui::RichText::new(&version).size(14.0).color(muted()),
                         egui::Atom::custom(icon_id, egui::vec2(12.0, 12.0)),
                     ))
                     .gap(4.0)
@@ -1116,23 +1116,11 @@ impl StudioApp {
                                 ui.available_size(),
                                 egui::Layout::bottom_up(egui::Align::Min),
                                 |ui| {
-                                    ui.allocate_ui_with_layout(
-                                        egui::vec2(
-                                            ui.available_width(),
-                                            crate::ui::components::navigation::ITEM_HEIGHT,
-                                        ),
-                                        egui::Layout::left_to_right(egui::Align::Max),
+                                    crate::ui::components::navigation::brand_footer(
+                                        ui,
+                                        GITHUB_URL,
                                         |ui| {
-                                            ui.spacing_mut().item_spacing.x = 4.0;
-                                            crate::ui::components::navigation::github_link(
-                                                ui, GITHUB_URL,
-                                            );
-                                            ui.with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Max),
-                                                |ui| {
-                                                    self.version_button(ui);
-                                                },
-                                            );
+                                            self.version_button(ui);
                                         },
                                     );
                                 },
