@@ -4,7 +4,7 @@ Notable changes to Limitik (formerly Claude Code Usage Monitor) are documented h
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
-## [Unreleased]
+## [2.24.0] - 2026-12-24
 
 - Rename the app to Limitik. The EXE name, profile, startup entry, update
   channel and repository address stay the same.
@@ -12,6 +12,7 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
   Text Grid Cream, Two Inks and Mono, Hardened Compact is Three Rows, and
   Minecraft is Pixel Hearts with redrawn artwork. Existing profiles get the
   new names once. Names, images and edits changed by the user are kept.
+- Add a new app icon for the EXE, tray and dashboard.
 - Remove the experimental prefix from tray tooltips.
 - List third-party licenses and state that the project is independent.
 

@@ -31,8 +31,9 @@ the folder containing the executable.
 
 ### Enable the compact three-row layout
 
-Open **Theme Studio** and select **Three Rows** from the **Theme**
-dropdown. Before the Limitik rename it was called Hardened Compact · 3 rows. It is included from version 2.23.6-hardened.2, so no import is required.
+Open **Theme Studio** and select **Three Rows** from the **Theme** dropdown.
+Before 2.24.0 it was called Hardened Compact · 3 rows. It is included from
+version 2.23.6-hardened.2, so no import is required.
 Selection applies the theme immediately. Claude's five-hour, weekly and Fable
 limits share one compact column; the Fable row appears only when available.
 Your previous theme remains in the dropdown, and installing an update does not

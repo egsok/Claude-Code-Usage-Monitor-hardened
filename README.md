@@ -2,40 +2,37 @@
 
 **AI limits in your Windows taskbar.** По-русски — Лимитик, лимиты нейросетей в панели задач.
 
-Limitik is based on [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)
-by Code Zeno. Up to 2.23.9 this fork was called Claude Code Usage Monitor — Hardened.
-The EXE name, profile folder and repository address have not changed.
+Limitik shows how much of your AI subscriptions you have used and when each limit
+resets. It supports Claude Code, Codex, Google Antigravity, OpenCode Go, Cursor,
+Grok Build and GitHub Copilot.
 
-This branch integrates upstream v2.23.6 and selected fixes from v2.27.1
-with the hardened fork's passive polling, atomic settings and independent
-monitor copies. New profiles start with [Icon Grid](USER_GUIDE.md#icon-grid),
-a taskbar theme with three palettes for all seven providers. Upgrading
-preserves your current theme.
-See the release notes for installation and known limitations.
-
-**Release:** [2.23.9](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/tag/v2.23.9).
-**Release notes and known limitations:** [details](.github/release-notes/v2.23.9.md).
-**Integration:** [decisions and validation](docs/UPSTREAM-V2.23-INTEGRATION.md).
-V2 keeps its separate profile/startup identity. It does not launch
-provider agents or refresh credentials. If you use a version older than
-2.23.7, install the latest release manually. Otherwise, click the
-dashboard version and confirm to download,
-verify the release signature and restart. See [updates](docs/updater.md).
-
-Claude statistics use only `GET /api/oauth/usage`: no Messages API probes,
-including when reset fields are absent. Automatic cycles wait at least the selected
-interval after the previous cycle completes; countdown rendering stays local.
-Manual refresh shares the in-flight guard and respects server `Retry-After`.
+![Icon Grid in the Windows taskbar with sample Claude, Gemini and Codex readings](.github/release-notes/icon-grid-2.23.9.png)
 
 ![Windows](https://img.shields.io/badge/platform-Windows-blue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-A lightweight, open-source Windows taskbar widget for monitoring Claude Code usage limits and reset times. It can also display usage for Codex, Google Antigravity, OpenCode Go, Cursor, Grok Build, and GitHub Copilot.
+**[Download the latest release](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/latest)**
+· [User guide](USER_GUIDE.md) · [Changelog](CHANGELOG.md)
+· [Release notes for 2.24.0](.github/release-notes/v2.24.0.md)
 
-See the [user guide](USER_GUIDE.md) for theme customisation and everyday settings,
-or the [changelog](CHANGELOG.md) for version history and notable changes.
+Limitik is based on [Claude Code Usage Monitor](https://github.com/CodeZeno/Claude-Code-Usage-Monitor)
+by Code Zeno. Up to 2.23.9 this fork was called Claude Code Usage Monitor — Hardened.
+The EXE name, profile folder and repository address have not changed.
 
-![Limitik running in the Windows taskbar](.github/animation.gif)
+### How it differs from the original
+
+- **Passive polling.** Claude statistics use only `GET /api/oauth/usage`, with no
+  Messages API probes. Automatic cycles wait at least the selected interval, and
+  every refresh respects the server's `Retry-After`.
+- **No agent launches.** Limitik never starts a provider CLI or refreshes credentials.
+- **Independent monitor copies.** Each taskbar keeps its own position and scale
+  while sharing one set of readings.
+- **Confirmed, signed updates.** From 2.23.7, click the dashboard version and confirm.
+  The signature is checked before the EXE is replaced. See [updates](docs/updater.md).
+- **[Icon Grid](USER_GUIDE.md#icon-grid)** and other compact taskbar themes.
+
+It integrates upstream v2.23.6 and selected fixes from v2.27.1. See
+[integration decisions and validation](docs/UPSTREAM-V2.23-INTEGRATION.md).
 
 ## Features
 
@@ -58,7 +55,7 @@ Claude Code credentials can be detected from the CLI, Claude desktop app, or WSL
 
 ## Installation
 
-Download the EXE and checksum from the release linked above.
+Download the EXE and checksum from the [latest release](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/releases/latest).
 Compare `Get-FileHash .\claude-code-usage-monitor.exe -Algorithm SHA256` with the checksum file.
 
 For a new v2 installation, use a stable location such as:

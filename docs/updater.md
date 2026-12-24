@@ -1,4 +1,4 @@
-# Updates for the hardened Windows fork
+# Limitik updates
 
 ## Getting onto the stable channel
 
@@ -51,11 +51,11 @@ Sign the following concatenated bytes, with LF separators and no BOM.
 - The unmodified Windows EXE, at most 64 MiB
 
 CI builds the tagged commit with Rust 1.95.0 and the lockfile and creates
-a two-file draft. After checking the tag, build, release notes, version
-and checksums, the maintainer signs the downloaded CI asset locally.
+a draft with the EXE, checksums and third-party notices. After checking
+the tag, build, release notes, version and checksums, the maintainer signs the downloaded CI asset locally.
 Use the private key corresponding to `src/updater/release-key.blob`
 (CNG ECCPUBLICBLOB). Never upload private key material. Add the detached
-signature to the draft, download and verify all three files, then publish
+signature to the draft, download and verify all four files, then publish
 as Latest. There is no automatic WinGet submission.
 
 This is an application signature, separate from Authenticode. It does
