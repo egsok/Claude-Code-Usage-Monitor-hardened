@@ -2,14 +2,12 @@
 
 ## Report a vulnerability privately
 
-Email [contact@codezeno.com.au](mailto:contact@codezeno.com.au) with the subject
-`[Security] Claude Code Usage Monitor`. This is Code Zeno's contact address,
-published on [codezeno.com.au](https://codezeno.com.au/).
+Use GitHub's [private vulnerability report](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/security/advisories/new).
+Only you and the maintainer can see it. A GitHub account is required.
 
 Do **not** report suspected vulnerabilities in public issues, pull requests, or
-discussions. If you are unsure whether a problem is security-related, use email
-first. GitHub private vulnerability reporting is not currently enabled for this
-repository; email is the private reporting route.
+discussions. If you are unsure whether a problem is security-related, use the
+private report first.
 
 Include what you can safely share:
 
@@ -42,7 +40,7 @@ the affected version, and check the latest release when it is safe to do so.
 
 Maintainers review reports privately and may ask for additional reproduction
 details. Response and fix times depend on severity and maintainer availability;
-there is no guaranteed response deadline. Follow up on the same email thread
+there is no guaranteed response deadline. Follow up in the same report
 if you have not received a response.
 
 Please coordinate public disclosure with the maintainers so a fix or mitigation

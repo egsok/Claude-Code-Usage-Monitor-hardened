@@ -709,7 +709,7 @@ impl StudioApp {
             );
             if let Some(error) = &self.theme_error {
                 ui.add_space(8.0);
-                ui.colored_label(crate::ui::theme::danger(), error);
+                crate::ui::components::icon::error_label(ui, error);
             }
             ui.add_space(12.0);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -1144,6 +1144,11 @@ impl StudioApp {
                                             self.version_button(ui);
                                         },
                                     );
+                                    ui.add_space(10.0);
+                                    crate::ui::components::navigation::channel_link(
+                                        ui,
+                                        language.text("The author's Telegram channel"),
+                                    );
                                 },
                             );
                         });
@@ -1157,23 +1162,23 @@ impl StudioApp {
                     ui.set_min_height(full_height);
                     if let Some(error) = self.theme_error.clone() {
                         egui::Frame::new()
-                            .fill(crate::ui::theme::asset_preview_surface())
+                            .fill(crate::ui::theme::helper_card_surface())
+                            .stroke(egui::Stroke::new(1.0, crate::ui::theme::section_border()))
                             .corner_radius(egui::CornerRadius::same(5))
                             .inner_margin(egui::Margin::symmetric(10, 7))
                             .show(ui, |ui| {
-                                ui.horizontal(|ui| {
-                                    ui.colored_label(crate::ui::theme::danger(), error);
+                                // The button goes first so a long message cannot push it out.
+                                dialog_buttons(ui, |ui| {
+                                    if ui
+                                        .add(lucide_icon_button(LucideIcon::X))
+                                        .on_hover_text(language.text("Dismiss error"))
+                                        .clicked()
+                                    {
+                                        self.theme_error = None;
+                                    }
                                     ui.with_layout(
-                                        egui::Layout::right_to_left(egui::Align::Center),
-                                        |ui| {
-                                            if ui
-                                                .add(lucide_icon_button(LucideIcon::X))
-                                                .on_hover_text(language.text("Dismiss error"))
-                                                .clicked()
-                                            {
-                                                self.theme_error = None;
-                                            }
-                                        },
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| crate::ui::components::icon::error_label(ui, &error),
                                     );
                                 });
                             });

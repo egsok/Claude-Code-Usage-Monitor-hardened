@@ -19,6 +19,9 @@ changes grouped into Added, Changed, Fixed, and Removed where applicable.
   Diagnostics, and shrink the new and duplicate theme dialogs to their contents.
 - Translate the remaining Russian text in Settings, Diagnostics and most of
   Theme Studio. The expression Builder is still partly in English.
+- Connect a dashboard opened with `--studio` to the running monitor, so checking
+  for updates works there too. Show errors in calm text with a magenta icon.
+- Add a link to the author's Telegram channel to the dashboard.
 - Remove the experimental prefix from tray tooltips.
 - List third-party licenses and state that the project is independent.
 

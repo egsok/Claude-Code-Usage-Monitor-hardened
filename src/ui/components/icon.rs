@@ -1,7 +1,7 @@
 use eframe::egui;
 use lucide_icons::Icon as LucideIcon;
 
-use crate::ui::theme::{accent_soft, on_ink, state_fill};
+use crate::ui::theme::{accent_soft, danger, menu_text, on_ink, state_fill};
 use crate::ui::tokens::{CONTROL_CORNER_RADIUS, CONTROL_HEIGHT};
 
 pub(crate) fn icon_text(icon: LucideIcon, size: f32) -> egui::RichText {
@@ -14,6 +14,15 @@ pub(crate) fn glyph_text(glyph: char, size: f32) -> egui::RichText {
     egui::RichText::new(glyph.to_string())
         .family(egui::FontFamily::Name("lucide".into()))
         .size(size)
+}
+
+/// An error in ordinary text colour. Only the icon is magenta: whole sentences
+/// in it vibrate on the violet wall and are tiring to read.
+pub(crate) fn error_label(ui: &mut egui::Ui, error: &str) {
+    ui.horizontal(|ui| {
+        ui.label(icon_text(LucideIcon::AlertCircle, 16.0).color(danger()));
+        ui.add(egui::Label::new(egui::RichText::new(error).color(menu_text())).wrap());
+    });
 }
 
 pub(crate) fn labeled_icon_button<'a>(icon: LucideIcon, label: &'a str) -> egui::Button<'a> {

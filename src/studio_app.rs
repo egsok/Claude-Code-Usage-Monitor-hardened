@@ -104,6 +104,7 @@ pub fn handle_cli_mode(args: &[String]) -> bool {
         .position(|value| value == "--owner")
         .and_then(|index| args.get(index + 1))
         .and_then(|value| value.parse::<isize>().ok())
+        .or_else(crate::dashboard::running_monitor_owner)
         .unwrap_or(0);
     let owner_hwnd = HWND(owner as *mut _);
     let mut dashboard_instance = match crate::dashboard::claim_instance() {

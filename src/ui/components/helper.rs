@@ -454,7 +454,9 @@ fn status_row(
                     }
                     HelperStatus::Invalid(error) => {
                         ui.label(icon_text(LucideIcon::AlertCircle, 15.0).color(danger()));
-                        ui.add(egui::Label::new(egui::RichText::new(error).color(danger())).wrap());
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(error).color(menu_text())).wrap(),
+                        );
                     }
                 }
                 if let Some(preview) = preview {
@@ -1156,7 +1158,7 @@ fn details_pane(
                             .inner_margin(egui::Margin::symmetric(8, 6))
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
-                                ui.label(egui::RichText::new(reason).color(danger()));
+                                crate::ui::components::icon::error_label(ui, reason);
                             });
                     }
                 }

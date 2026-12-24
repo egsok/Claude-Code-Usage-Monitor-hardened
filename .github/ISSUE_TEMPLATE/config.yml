@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability privately
-    url: https://github.com/CodeZeno/Claude-Code-Usage-Monitor/blob/main/SECURITY.md
-    about: Follow the security policy to email a private report. Do not open a public issue.
+    url: https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/security/advisories/new
+    about: Only you and the maintainer can see the report. Do not open a public issue.

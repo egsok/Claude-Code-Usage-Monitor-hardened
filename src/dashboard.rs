@@ -99,6 +99,11 @@ pub(crate) fn resolve_monitor_owner(owner: isize) -> Option<isize> {
     read_live_update_snapshot().map(|snapshot| snapshot.owner)
 }
 
+/// The running monitor, for a dashboard started from a command line without an owner.
+pub(crate) fn running_monitor_owner() -> Option<isize> {
+    read_live_update_snapshot().map(|snapshot| snapshot.owner)
+}
+
 pub(crate) fn read_update_status(owner: isize) -> UpdateStatus {
     read_live_update_snapshot()
         .filter(|snapshot| snapshot.owner == owner)
@@ -106,7 +111,7 @@ pub(crate) fn read_update_status(owner: isize) -> UpdateStatus {
         .unwrap_or_default()
 }
 
-fn language() -> crate::localization::LanguageId {
+pub(crate) fn language() -> crate::localization::LanguageId {
     let settings = crate::app_settings::load_settings();
     crate::localization::resolve_language(
         settings

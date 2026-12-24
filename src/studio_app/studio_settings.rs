@@ -10,7 +10,7 @@ impl StudioApp {
         let mut open_theme_studio = false;
         let themes = self.available_themes();
         if let Some(error) = &self.settings_error {
-            ui.colored_label(crate::ui::theme::danger(), error);
+            crate::ui::components::icon::error_label(ui, error);
             ui.add_space(8.0);
         }
         settings_scroll_area(ui, |ui| {
@@ -392,7 +392,7 @@ fn account_settings(
                     ui.weak(format!("{}: accounts.{}.{}", language.text("Theme binding"), provider.descriptor().key, profile.id));
                 });
                 match profile.credential_path(provider) {
-                    Err(error) => { ui.colored_label(crate::ui::theme::danger(), error); }
+                    Err(error) => crate::ui::components::icon::error_label(ui, &error),
                     Ok(None) => { ui.weak(if provider == ProviderId::Claude {
                         language.text("Uses CLAUDE_CONFIG_DIR when set; otherwise detects CLI, Desktop or WSL credentials.")
                     } else {

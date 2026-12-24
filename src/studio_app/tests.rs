@@ -813,6 +813,11 @@ mod monitor_reconnection {
             Some(original.owner())
         );
         assert_eq!(crate::dashboard::resolve_monitor_owner(0), None);
+        // A dashboard started without an owner looks the monitor up once.
+        assert_eq!(
+            crate::dashboard::running_monitor_owner(),
+            Some(other.owner())
+        );
     }
 }
 
@@ -1946,7 +1951,7 @@ fn version_text_and_trailing_icon_share_one_update_button() {
                 .theme_error
                 .as_deref()
                 .unwrap()
-                .contains("not connected"));
+                .contains("isn't running"));
         }
     }
 }
@@ -1968,7 +1973,7 @@ fn disconnected_update_button_reports_error_without_staying_busy() {
         .theme_error
         .as_deref()
         .unwrap()
-        .contains("not connected"));
+        .contains("isn't running"));
     assert!(!app.update_status.is_busy());
 }
 

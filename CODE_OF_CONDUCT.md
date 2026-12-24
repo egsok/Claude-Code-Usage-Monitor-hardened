@@ -25,11 +25,10 @@ publicly.
 
 ## Reporting concerns
 
-Report conduct concerns privately to
-[contact@codezeno.com.au](mailto:contact@codezeno.com.au) with the subject
-`[Conduct] Claude Code Usage Monitor`. Include a description, relevant links or
-redacted evidence, and a way to contact you. Do not post personal information in
-a public issue. Security vulnerabilities should follow [SECURITY.md](SECURITY.md).
+Open an [issue](https://github.com/egsok/Claude-Code-Usage-Monitor-hardened/issues) with links to the messages in question. Issues are
+public, so leave out personal information. If the matter is private or you do not
+feel safe raising it here, [report it to GitHub](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam).
+Security vulnerabilities should follow [SECURITY.md](SECURITY.md).
 
 Maintainers will review reports with discretion and share identifying details
 only as needed to investigate and address the concern. A maintainer involved in
@@ -42,4 +41,4 @@ Maintainers may edit or remove inappropriate content, issue a warning, restrict
 participation temporarily, or permanently exclude participants, depending on the
 severity and repetition of the behavior. Where practical, they will explain the
 reason for an action privately to the affected participant. Requests to review
-an enforcement decision can be sent to the same contact address.
+an enforcement decision can be made in an issue.

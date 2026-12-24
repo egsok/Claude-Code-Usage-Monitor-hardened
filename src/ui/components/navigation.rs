@@ -1,8 +1,10 @@
 use eframe::egui;
+use lucide_icons::Icon as LucideIcon;
 
+use crate::ui::components::icon::paint_centered_icon;
 use crate::ui::theme::{
-    accent, logo_track, menu_hover, menu_text, muted, selected_menu_fill, GITHUB_MARK_GLYPH,
-    WORDMARK_GLYPH,
+    accent, accent_soft, logo_track, menu_hover, menu_text, muted, section_border,
+    selected_menu_fill, GITHUB_MARK_GLYPH, WORDMARK_GLYPH,
 };
 use crate::ui::tokens::{CONTROL_HEIGHT, DEFAULT_MENU_WIDTH};
 
@@ -45,6 +47,65 @@ pub(crate) fn brand_footer(ui: &mut egui::Ui, url: &str, version: impl FnOnce(&m
     ui.scope_builder(egui::UiBuilder::new().max_rect(github), |ui| {
         github_link(ui, url)
     });
+}
+
+const CHANNEL_NAME: &str = "Нейросеть\nне виновата";
+/// An invite of its own, so joins from the app can be told apart.
+const CHANNEL_URL: &str = "https://t.me/+nMWoYp3PfsVjZDM6";
+
+/// Whose app this is: a bordered link to the author's channel.
+pub(crate) fn channel_link(ui: &mut egui::Ui, tooltip: &str) {
+    let (rect, response) =
+        ui.allocate_exact_size(egui::vec2(ui.available_width(), 48.0), egui::Sense::click());
+    let hovered = response.hovered() || response.has_focus();
+    ui.painter().rect(
+        rect,
+        4.0,
+        if hovered {
+            menu_hover()
+        } else {
+            egui::Color32::TRANSPARENT
+        },
+        egui::Stroke::new(
+            1.0,
+            if hovered {
+                accent_soft()
+            } else {
+                section_border()
+            },
+        ),
+        egui::StrokeKind::Inside,
+    );
+    paint_centered_icon(
+        ui,
+        egui::Rect::from_center_size(
+            egui::pos2(rect.left() + 19.0, rect.center().y),
+            egui::Vec2::splat(16.0),
+        ),
+        LucideIcon::Send,
+        16.0,
+        accent_soft(),
+    );
+    ui.painter().text(
+        egui::pos2(rect.left() + FOOTER_TEXT_LEFT, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        CHANNEL_NAME,
+        egui::FontId::proportional(14.0),
+        menu_text(),
+    );
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(
+            egui::Role::Link,
+            ui.is_enabled(),
+            CHANNEL_NAME.replace('\n', " "),
+        )
+    });
+    let response = response
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
+        .on_hover_text(tooltip);
+    if response.clicked() && !crate::native_interop::open_web_url(None, CHANNEL_URL) {
+        crate::diagnose::log("unable to open the Telegram channel link");
+    }
 }
 
 /// The app icon's three bars without its light plate, for the dark window.

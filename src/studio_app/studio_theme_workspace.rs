@@ -444,7 +444,7 @@ impl StudioApp {
                 });
                 if let Some(error) = &self.asset_error {
                     ui.add_space(8.0);
-                    ui.colored_label(crate::ui::theme::danger(), error);
+                    crate::ui::components::icon::error_label(ui, error);
                 }
                 ui.add_space(12.0);
                 let grid_height = (ui.available_height() - 52.0).max(120.0);

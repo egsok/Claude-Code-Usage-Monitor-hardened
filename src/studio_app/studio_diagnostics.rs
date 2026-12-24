@@ -100,7 +100,8 @@ pub(super) fn send_owner_message(owner: isize, message: u32) -> Result<(), Strin
     // Resolve at send time as well as during periodic refresh: a click can
     // arrive before the dashboard has observed the replacement monitor.
     let owner = crate::dashboard::resolve_monitor_owner(owner).ok_or_else(|| {
-        "Dashboard is not connected to a running monitor. Open Settings from the monitor's tray menu."
+        crate::dashboard::language()
+            .text("Limitik isn't running. Start it and open this window again.")
             .to_string()
     })?;
     unsafe {
@@ -142,7 +143,7 @@ impl StudioApp {
                         },
                     );
                     if let Some(error) = &self.diagnostics.recording_error {
-                        ui.colored_label(crate::ui::theme::danger(), error);
+                        crate::ui::components::icon::error_label(ui, error);
                     }
                 });
                 ui.add_space(18.0);
@@ -188,10 +189,10 @@ impl StudioApp {
                     setting_separator(ui);
                     ui.add_space(8.0);
                     if let Some(error) = &self.settings_error {
-                        ui.colored_label(crate::ui::theme::danger(), error);
+                        crate::ui::components::icon::error_label(ui, error);
                     }
                     if let Some(error) = &self.diagnostics.error {
-                        ui.colored_label(crate::ui::theme::danger(), error);
+                        crate::ui::components::icon::error_label(ui, error);
                     }
                     let mut scroll = egui::ScrollArea::both()
                         .id_salt("diagnostics_output")
@@ -268,7 +269,7 @@ mod tests {
     fn refresh_without_monitor_reports_failure_instead_of_silently_succeeding() {
         assert!(send_owner_message(0, WM_APP_REFRESH_NOW)
             .unwrap_err()
-            .contains("not connected"));
+            .contains("isn't running"));
         assert!(send_owner_message(-1, WM_APP_REFRESH_NOW).is_err());
     }
 }
