@@ -15,6 +15,8 @@ pub struct MonitorSetting {
     pub name: String,
     pub enabled: bool,
     pub offset_dip: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left_offset_dip: Option<i32>,
 }
 
 #[derive(Clone, Debug)]
@@ -55,6 +57,7 @@ pub fn migrate_primary(
         name: monitor.name.clone(),
         enabled: true,
         offset_dip: unscale(offset.max(0), monitor.dpi),
+        left_offset_dip: None,
     });
     true
 }
@@ -238,6 +241,7 @@ mod tests {
             name: id.into(),
             enabled: true,
             offset_dip: offset,
+            left_offset_dip: None,
         }
     }
     #[test]
@@ -250,7 +254,8 @@ mod tests {
     }
     #[test]
     fn unplug_fallback_and_reconnect_preserve_independent_positions() {
-        let settings = vec![chosen("left", 10), chosen("right", 80)];
+        let mut settings = vec![chosen("left", 10), chosen("right", 80)];
+        settings[0].left_offset_dip = Some(4);
         let saved = settings.clone();
         assert_eq!(
             selected_taskbars(&settings, &[monitor("main", true)]),
@@ -284,10 +289,26 @@ mod tests {
     #[test]
     fn last_selection_cannot_be_removed_and_disabling_retains_position() {
         let mut settings = vec![chosen("a", 12), chosen("b", 45)];
+        settings[0].left_offset_dip = Some(4);
         assert!(toggle(&mut settings, "a"));
         assert!(!toggle(&mut settings, "b"));
         assert!(toggle(&mut settings, "a"));
         assert_eq!(settings[0].offset_dip, 12);
+        assert_eq!(settings[0].left_offset_dip, Some(4));
+    }
+    #[test]
+    fn old_positions_keep_their_right_offset_until_dragged() {
+        let old = serde_json::json!({"id":"a","name":"a","enabled":true,"offset_dip":2279});
+        let mut setting: MonitorSetting = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(setting, chosen("a", 2279));
+        assert_eq!(serde_json::to_value(&setting).unwrap(), old);
+        for gap in [0, 4, 307] {
+            setting.left_offset_dip = Some(gap);
+            let json = serde_json::to_value(&setting).unwrap();
+            assert_eq!(json["offset_dip"], 2279);
+            let reloaded: MonitorSetting = serde_json::from_value(json).unwrap();
+            assert_eq!(reloaded, setting);
+        }
     }
     #[test]
     fn a_missing_taskbar_is_not_a_place_to_create_a_widget() {

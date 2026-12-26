@@ -10,6 +10,7 @@ pub(super) struct ManagedWindow {
     pub dpi: u32,
     pub display_index: usize,
     pub offset_dip: i32,
+    left_offset_dip: Option<i32>,
     parent: Option<SendHwnd>,
     auto_ejected: bool,
     drag: Option<Drag>,
@@ -18,8 +19,8 @@ pub(super) struct ManagedWindow {
 #[derive(Clone)]
 struct Drag {
     cursor: POINT,
-    origin: POINT,
-    offset: i32,
+    origin: RECT,
+    dock: Option<(RECT, Option<RECT>)>,
     moved: bool,
 }
 
@@ -133,6 +134,7 @@ pub(super) fn refresh_topology() {
                     name: monitor.name.clone(),
                     enabled: false,
                     offset_dip: 0,
+                    left_offset_dip: None,
                 });
             }
         }
@@ -183,6 +185,13 @@ pub(super) fn recover_theme_windows() {
     }
 }
 
+fn taskbar_offsets(settings: &[MonitorSetting], id: &str, temporary: bool) -> (i32, Option<i32>) {
+    settings
+        .iter()
+        .find(|saved| !temporary && saved.id == id)
+        .map_or((0, None), |saved| (saved.offset_dip, saved.left_offset_dip))
+}
+
 pub(super) fn reconcile() {
     let displays = native_interop::find_monitors();
     let scales = displays
@@ -221,6 +230,7 @@ pub(super) fn reconcile() {
                     dpi,
                     display_index,
                     offset_dip: 0,
+                    left_offset_dip: None,
                     parent: None,
                     auto_ejected: false,
                     drag: None,
@@ -230,14 +240,8 @@ pub(super) fn reconcile() {
                     .into_iter()
                     .filter_map(|(index, temporary)| {
                         let m = &s.monitors[index];
-                        let offset = if temporary {
-                            0
-                        } else {
-                            s.monitor_settings
-                                .iter()
-                                .find(|saved| saved.id == m.id)
-                                .map_or(0, |saved| saved.offset_dip)
-                        };
+                        let (offset, left_offset_dip) =
+                            taskbar_offsets(&s.monitor_settings, &m.id, temporary);
                         // Both discovery functions use primary, left, top ordering, but match geometry
                         // instead of assuming an enumeration index is stable between the two snapshots.
                         let display_index = displays.iter().position(|d| d.rect == m.rect)?;
@@ -249,6 +253,7 @@ pub(super) fn reconcile() {
                             dpi: m.dpi,
                             display_index,
                             offset_dip: offset,
+                            left_offset_dip,
                             parent: m.taskbar.map(|bar| SendHwnd::from_hwnd(bar.hwnd)),
                             auto_ejected: false,
                             drag: None,
@@ -316,14 +321,21 @@ pub(super) fn reconcile() {
     }
 }
 
+fn taskbar_placement(copy: &ManagedWindow, horizontal: bool) -> theme_engine::Placement {
+    if let Some(left) = copy.left_offset_dip.filter(|_| horizontal) {
+        return positioning::taskbar_dock_placement(copy.display_index, left, 1.0, true);
+    }
+    let mut placement =
+        positioning::dock_placement(copy.display_index, copy.offset_dip, 1.0, horizontal);
+    placement.clamp_taskbar_drag = true;
+    placement
+}
+
 pub(super) fn copy_theme(theme: &ThemeDocument, copy: &ManagedWindow) -> ThemeDocument {
     let mut view = theme.clone();
     let surface = &mut view.surfaces[copy.surface_index];
     if copy.monitor_id.is_some() {
-        let horizontal = taskbar_is_horizontal(copy.display_index);
-        surface.placement =
-            positioning::dock_placement(copy.display_index, copy.offset_dip, 1.0, horizontal);
-        surface.placement.clamp_taskbar_drag = true;
+        surface.placement = taskbar_placement(copy, taskbar_is_horizontal(copy.display_index));
     }
     if copy.surface_index == 0 {
         view.placement = surface.placement.clone();
@@ -526,17 +538,59 @@ pub(super) fn destroy_surfaces() {
     }
 }
 
-// Start a real drag at the visible position even if a measured clock or
-// reduced desktop width has temporarily clamped the saved DIP offset.
-fn drag_offset(copy: &ManagedWindow, rect: RECT) -> Option<i32> {
-    if copy.auto_ejected {
-        return None;
-    }
+fn drag_dock(copy: &ManagedWindow) -> Option<(RECT, Option<RECT>)> {
     let parent = copy.parent?.to_hwnd();
     let bar = native_interop::get_taskbar_rect(parent)?;
-    let tray = native_interop::find_child_window(parent, "TrayNotifyWnd")
-        .and_then(native_interop::get_window_rect_safe);
-    Some(visible_offset(rect, bar, tray, copy.dpi))
+    // An auto-hidden reveal strip is not a usable taskbar.
+    if monitors::unscale((bar.right - bar.left).min(bar.bottom - bar.top), copy.dpi) <= 2 {
+        return None;
+    }
+    let tray = match native_interop::find_child_window(parent, "TrayNotifyWnd") {
+        Some(hwnd) => Some(native_interop::get_window_rect_safe(hwnd)?),
+        None => None,
+    };
+    Some((bar, tray))
+}
+
+fn dropped_offsets(
+    copy: &ManagedWindow,
+    drag: &Drag,
+    cursor: POINT,
+    dock: Option<(RECT, Option<RECT>)>,
+    width: i32,
+    threshold: i32,
+) -> Option<(i32, Option<i32>)> {
+    let (start, start_tray) = drag.dock?;
+    let (bar, tray) = dock?;
+    let horizontal = native_interop::is_taskbar_horizontal(bar);
+    if copy.temporary || horizontal != native_interop::is_taskbar_horizontal(start) {
+        return None;
+    }
+    if !horizontal {
+        let offset = if copy.auto_ejected {
+            copy.offset_dip
+        } else {
+            visible_offset(drag.origin, start, start_tray, copy.dpi)
+        };
+        let dy = monitors::unscale(cursor.y - drag.cursor.y, copy.dpi);
+        return Some(((offset - dy).max(0), copy.left_offset_dip));
+    }
+
+    // Use the visible window even when ejected or temporarily clamped.
+    // Compare physical gaps before rounding either of them to DIP.
+    let dx = cursor.x - drag.cursor.x;
+    let end = positioning::system_tray_reference(bar, tray).left;
+    if dx.abs() < threshold || width <= 0 || end <= bar.left || end > bar.right {
+        return None;
+    }
+    // The window can resize between mouse-down and crossing the drag threshold.
+    let x = drag.origin.left + dx;
+    let left = (x - bar.left).max(0);
+    let right = (end - (x + width)).max(0);
+    Some((
+        monitors::unscale(right, copy.dpi),
+        (left < right).then(|| monitors::unscale(left, copy.dpi)),
+    ))
 }
 
 fn visible_offset(rect: RECT, bar: RECT, tray: Option<RECT>, dpi: u32) -> i32 {
@@ -566,9 +620,11 @@ pub(super) unsafe fn window_message(
         WM_LBUTTONDOWN => {
             widget_tooltip::hide();
             let mut cursor = POINT::default();
-            let _ = GetCursorPos(&mut cursor);
+            if GetCursorPos(&mut cursor).is_err() {
+                return Some(LRESULT(0));
+            }
             let rect = native_interop::get_window_rect_safe(hwnd)?;
-            let offset = drag_offset(&copy, rect).unwrap_or(copy.offset_dip);
+            let dock = drag_dock(&copy);
             if let Some(s) = lock_state().as_mut() {
                 if let Some(copy) = s
                     .managed_windows
@@ -577,11 +633,8 @@ pub(super) unsafe fn window_message(
                 {
                     copy.drag = Some(Drag {
                         cursor,
-                        origin: POINT {
-                            x: rect.left,
-                            y: rect.top,
-                        },
-                        offset,
+                        origin: rect,
+                        dock,
                         moved: false,
                     });
                 }
@@ -599,8 +652,8 @@ pub(super) unsafe fn window_message(
                 || dy.abs() >= GetSystemMetrics(SM_CYDRAG)
             {
                 let mut point = [POINT {
-                    x: drag.origin.x + dx,
-                    y: drag.origin.y + dy,
+                    x: drag.origin.left + dx,
+                    y: drag.origin.top + dy,
                 }];
                 if let Some(parent) = copy.parent.filter(|_| !copy.auto_ejected) {
                     MapWindowPoints(None, Some(parent.to_hwnd()), &mut point);
@@ -633,11 +686,21 @@ pub(super) unsafe fn window_message(
             }
         }
         WM_LBUTTONUP if copy.drag.is_some() => {
-            let drag = copy.drag.unwrap();
+            let drag = copy.drag.as_ref().unwrap();
             let mut cursor = POINT::default();
-            let _ = GetCursorPos(&mut cursor);
             let rect = native_interop::get_window_rect_safe(hwnd).unwrap_or_default();
-            let horizontal = taskbar_is_horizontal(copy.display_index);
+            let offsets = if drag.moved && GetCursorPos(&mut cursor).is_ok() {
+                dropped_offsets(
+                    &copy,
+                    drag,
+                    cursor,
+                    drag_dock(&copy),
+                    rect.right - rect.left,
+                    GetSystemMetrics(SM_CXDRAG),
+                )
+            } else {
+                None
+            };
             {
                 let mut state = lock_state();
                 if let Some(s) = state.as_mut() {
@@ -650,17 +713,12 @@ pub(super) unsafe fn window_message(
                     }
                     if drag.moved {
                         if let Some(id) = &copy.monitor_id {
-                            if !copy.temporary {
-                                let delta = if horizontal {
-                                    cursor.x - drag.cursor.x
-                                } else {
-                                    cursor.y - drag.cursor.y
-                                };
+                            if let Some((right, left)) = offsets {
                                 if let Some(saved) =
                                     s.monitor_settings.iter_mut().find(|saved| &saved.id == id)
                                 {
-                                    saved.offset_dip =
-                                        (drag.offset - monitors::unscale(delta, copy.dpi)).max(0);
+                                    saved.offset_dip = right;
+                                    saved.left_offset_dip = left;
                                 }
                             }
                         } else if let Some(placement) = s.managed_placement.as_mut() {
@@ -794,6 +852,15 @@ pub(super) unsafe fn append_menu(menu: HMENU) -> Vec<String> {
     ids
 }
 
+fn reset_offsets(settings: &mut [MonitorSetting], copy: Option<&ManagedWindow>) {
+    for saved in settings {
+        if copy.is_none_or(|c| !c.temporary && c.monitor_id.as_ref() == Some(&saved.id)) {
+            saved.offset_dip = 0;
+            saved.left_offset_dip = None;
+        }
+    }
+}
+
 pub(super) fn menu_command(hwnd: HWND, id: usize, ids: &[String]) -> bool {
     if !matches!(id, MENU_RESET | MENU_FLOATING | MENU_VISIBLE)
         && !(MENU_MONITOR_FIRST..MENU_MONITOR_FIRST + ids.len()).contains(&id)
@@ -820,21 +887,9 @@ pub(super) fn menu_command(hwnd: HWND, id: usize, ids: &[String]) -> bool {
         };
         match id {
             MENU_RESET => {
-                let copy_id = s
-                    .managed_windows
-                    .iter()
-                    .find(|c| c.hwnd.to_hwnd() == hwnd)
-                    .map(|c| (c.monitor_id.clone(), c.temporary));
-                for saved in &mut s.monitor_settings {
-                    if copy_id.is_none()
-                        || copy_id.as_ref().is_some_and(|(id, temporary)| {
-                            !temporary && id.as_ref() == Some(&saved.id)
-                        })
-                    {
-                        saved.offset_dip = 0;
-                    }
-                }
-                if copy_id.is_none() || copy_id.as_ref().is_some_and(|(id, _)| id.is_none()) {
+                let copy = s.managed_windows.iter().find(|c| c.hwnd.to_hwnd() == hwnd);
+                reset_offsets(&mut s.monitor_settings, copy);
+                if copy.is_none_or(|c| c.monitor_id.is_none()) {
                     if let Some(placement) = s.managed_placement.as_mut() {
                         placement.screen_x = reset_origin.x;
                         placement.screen_y = reset_origin.y;
@@ -896,6 +951,237 @@ pub(super) fn reset_position(hwnd: HWND) {
 mod tests {
     use super::*;
 
+    fn taskbar_copy(dpi: u32, right: i32, left: Option<i32>) -> ManagedWindow {
+        ManagedWindow {
+            hwnd: SendHwnd(0),
+            surface_index: 0,
+            monitor_id: Some("A".into()),
+            temporary: false,
+            dpi,
+            display_index: 0,
+            offset_dip: right,
+            left_offset_dip: left,
+            parent: None,
+            auto_ejected: false,
+            drag: None,
+        }
+    }
+
+    fn bar_at(left: i32, width: i32) -> RECT {
+        RECT {
+            left,
+            right: left + width,
+            top: 1000,
+            bottom: 1060,
+        }
+    }
+
+    fn positioned(copy: &ManagedWindow, bar: RECT, tray: Option<RECT>, width: i32) -> RECT {
+        positioning::surface_screen_rect(
+            &taskbar_placement(copy, true),
+            width,
+            40,
+            copy.dpi as f64 / 96.0,
+            bar,
+            Some(bar),
+            tray,
+        )
+    }
+
+    fn drag_from(bar: RECT, tray: Option<RECT>, x: i32, width: i32) -> Drag {
+        Drag {
+            cursor: POINT::default(),
+            origin: bar_at(bar.left + x, width),
+            dock: Some((bar, tray)),
+            moved: true,
+        }
+    }
+
+    #[test]
+    fn measured_legacy_positions_and_both_anchors_survive_column_changes() {
+        for (bar, tray, dpi, old, x, wide, narrow) in [
+            (bar_at(-2560, 2560), None, 96, 2279, 0, 454, 304),
+            (
+                bar_at(0, 3840),
+                Some(bar_at(3178, 662)),
+                144,
+                1610,
+                307,
+                681,
+                456,
+            ),
+            (bar_at(3840, 2560), None, 96, 2092, 164, 454, 304),
+        ] {
+            let mut copy = taskbar_copy(dpi, old, None);
+            let legacy = positioned(&copy, bar, tray, narrow);
+            assert_eq!(legacy.left - bar.left, x);
+            let end = tray.map_or(bar.right, |t| t.left);
+            for gap in [0, 1, 4, 8, 307] {
+                let px = monitors::scale(gap, dpi);
+                for left in [true, false] {
+                    let drag = drag_from(bar, tray, 900, wide);
+                    let target = if left { bar.left + px } else { end - wide - px };
+                    let cursor = POINT {
+                        x: target - drag.origin.left,
+                        y: 0,
+                    };
+                    (copy.offset_dip, copy.left_offset_dip) =
+                        dropped_offsets(&copy, &drag, cursor, drag.dock, wide, 4).unwrap();
+                    assert_eq!(copy.left_offset_dip, left.then_some(gap));
+                    for width in [wide, narrow, wide] {
+                        let rect = positioned(&copy, bar, tray, width);
+                        if left {
+                            assert_eq!(rect.left, bar.left + px);
+                        } else {
+                            assert_eq!(rect.right, end - px);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nearest_edge_uses_tray_and_breaks_ties_to_the_right_before_dip_rounding() {
+        let bar = bar_at(-1000, 1000);
+        let copy = taskbar_copy(144, 9000, None);
+        let drop_at = |end: i32, x: i32| {
+            let tray = (end < 1000).then(|| bar_at(bar.left + end, 1000 - end));
+            let drag = drag_from(bar, tray, 100, 200);
+            let cursor = POINT { x: x - 100, y: 0 };
+            dropped_offsets(&copy, &drag, cursor, drag.dock, 200, 4).unwrap()
+        };
+        assert_eq!(drop_at(800, 299), (201, Some(199)));
+        assert_eq!(drop_at(800, 300), (200, None));
+        assert_eq!(drop_at(800, 301), (199, None));
+        assert_eq!(drop_at(1000, 300), (333, Some(200)));
+        assert_eq!(drop_at(803, 301), (201, Some(201)));
+        assert_eq!(drop_at(800, -30), (420, Some(0)));
+        assert_eq!(drop_at(800, 620), (0, None));
+    }
+
+    #[test]
+    fn overlapping_both_edges_keeps_zero_right_gap_when_the_widget_shrinks() {
+        let bar = bar_at(0, 400);
+        let drag = drag_from(bar, None, 0, 454);
+        for x in [-40, -54] {
+            let mut copy = taskbar_copy(96, 100, Some(0));
+            let cursor = POINT { x, y: 0 };
+            let offsets = dropped_offsets(&copy, &drag, cursor, drag.dock, 454, 4).unwrap();
+            assert_eq!(offsets, (0, None));
+            (copy.offset_dip, copy.left_offset_dip) = offsets;
+            assert_eq!(positioned(&copy, bar, None, 304).left, 96);
+        }
+    }
+
+    #[test]
+    fn resize_before_drag_threshold_uses_release_width_and_original_left() {
+        let bar = bar_at(-1000, 1000);
+        let copy = taskbar_copy(96, 496, Some(200));
+        let drag = drag_from(bar, None, 200, 304);
+        let cursor = POINT { x: 100, y: 0 };
+        let drop_at_width = |width| dropped_offsets(&copy, &drag, cursor, drag.dock, width, 4);
+        assert_eq!(drop_at_width(304), Some((396, Some(300))));
+        assert_eq!(drop_at_width(454), Some((246, None)));
+        assert_eq!(drop_at_width(0), None);
+    }
+
+    #[test]
+    fn ejected_drag_uses_visible_origin_and_rounds_final_right_gap_once() {
+        let mut copy = taskbar_copy(144, 9000, Some(4));
+        copy.auto_ejected = true;
+        let bar = bar_at(0, 3840);
+        let tray = Some(bar_at(3178, 662));
+        let drag = drag_from(bar, tray, 6, 456);
+        let cursor = POINT { x: 1997, y: 80 };
+        let offsets = dropped_offsets(&copy, &drag, cursor, drag.dock, 456, 4).unwrap();
+        assert_eq!(offsets, (479, None));
+        (copy.offset_dip, copy.left_offset_dip) = offsets;
+        assert_eq!(positioned(&copy, bar, tray, 456).left, 2003);
+    }
+
+    #[test]
+    fn no_position_write_for_ambiguous_drag_or_fallback() {
+        let mut copy = taskbar_copy(96, 9000, None);
+        let mut drag = drag_from(bar_at(-1920, 1920), None, 0, 304);
+        let cursor = POINT { x: -4, y: 90 };
+        let jitter = POINT { x: 3, ..cursor };
+        assert_eq!(
+            dropped_offsets(&copy, &drag, jitter, drag.dock, 304, 4),
+            None
+        );
+        let moved = dropped_offsets(&copy, &drag, cursor, drag.dock, 304, 4);
+        assert_eq!(moved, Some((1620, Some(0))));
+        assert_eq!(dropped_offsets(&copy, &drag, cursor, None, 304, 4), None);
+        copy.temporary = true;
+        assert_eq!(
+            dropped_offsets(&copy, &drag, cursor, drag.dock, 304, 4),
+            None
+        );
+        copy.temporary = false;
+        let dock = drag.dock.take();
+        assert_eq!(dropped_offsets(&copy, &drag, cursor, dock, 304, 4), None);
+    }
+
+    #[test]
+    fn left_gap_recovers_after_clock_clamp_and_scales_without_reselecting_side() {
+        let mut copy = taskbar_copy(96, 500, Some(400));
+        let bar = bar_at(-800, 800);
+        let clock = bar_at(-150, 150);
+        let rect = positioned(&copy, bar, None, 304);
+        assert_eq!(
+            positioning::clamp_to_tray(rect, bar, Some(clock)).left,
+            -454
+        );
+        assert_eq!(positioned(&copy, bar, Some(clock), 304).left, -454);
+        assert_eq!(positioned(&copy, bar, None, 304).left, -400);
+        copy.dpi = 144;
+        let larger = bar_at(500, 1200);
+        assert_eq!(positioned(&copy, larger, None, 456).left, 1100);
+    }
+
+    #[test]
+    fn vertical_drag_preserves_inactive_left_gap_and_legacy_ejection_rule() {
+        let mut copy = taskbar_copy(96, 500, Some(4));
+        let bar = RECT {
+            top: 0,
+            bottom: 1000,
+            ..bar_at(0, 60)
+        };
+        let mut drag = drag_from(bar, None, 0, 60);
+        drag.origin.top = 400;
+        drag.origin.bottom = 600;
+        let cursor = POINT { x: 0, y: 10 };
+        assert_eq!(taskbar_placement(&copy, false).offset_y, -500);
+        for (ejected, expected) in [(false, 390), (true, 490)] {
+            copy.auto_ejected = ejected;
+            let offsets = dropped_offsets(&copy, &drag, cursor, drag.dock, 60, 4);
+            assert_eq!(offsets, Some((expected, Some(4))));
+        }
+    }
+
+    #[test]
+    fn fallback_and_reset_respect_per_device_anchors() {
+        let mut settings = ["A", "B"].map(|id| MonitorSetting {
+            id: id.into(),
+            name: id.into(),
+            enabled: true,
+            offset_dip: 42,
+            left_offset_dip: Some(4),
+        });
+        let mut copy = taskbar_copy(96, 42, Some(4));
+        copy.temporary = true;
+        assert_eq!(taskbar_offsets(&settings, "A", true), (0, None));
+        reset_offsets(&mut settings, Some(&copy));
+        assert_eq!(taskbar_offsets(&settings, "A", false), (42, Some(4)));
+        copy.temporary = false;
+        reset_offsets(&mut settings, Some(&copy));
+        assert_eq!(taskbar_offsets(&settings, "A", false), (0, None));
+        assert_eq!(taskbar_offsets(&settings, "B", false), (42, Some(4)));
+        reset_offsets(&mut settings, None);
+        assert_eq!(taskbar_offsets(&settings, "B", false), (0, None));
+    }
+
     #[test]
     fn primary_selection_ignores_extra_floating_and_tray_roots() {
         let mut theme = ThemeDocument::starter();
@@ -914,7 +1200,7 @@ mod tests {
         theme.surfaces.push(extra);
         theme.surfaces.last_mut().unwrap().placement.nest = SurfaceNest::Floating;
         let authored = serde_json::to_value(&theme).unwrap();
-        for (display_index, dpi, offset) in [(0, 144, 37), (1, 96, 91)] {
+        for (display_index, dpi, offset, left) in [(0, 144, 37, Some(8)), (1, 96, 91, None)] {
             let copy = ManagedWindow {
                 hwnd: SendHwnd(0),
                 surface_index: 0,
@@ -923,6 +1209,7 @@ mod tests {
                 dpi,
                 display_index,
                 offset_dip: offset,
+                left_offset_dip: left,
                 parent: None,
                 auto_ejected: false,
                 drag: None,
@@ -932,7 +1219,10 @@ mod tests {
                 runtime.surfaces[0].placement.reference.display,
                 display_index
             );
-            assert_eq!(runtime.surfaces[0].placement.offset_x, -offset);
+            let expected = left.unwrap_or(-offset);
+            assert_eq!(runtime.surfaces[0].placement.offset_x, expected);
+            assert_eq!(runtime.placement.offset_x, expected);
+            assert_eq!(copy.left_offset_dip, left);
             assert_eq!(
                 copy.offset_dip, offset,
                 "runtime position never overwrites persisted DIP units"
@@ -1014,6 +1304,7 @@ mod tests {
             name: "A".into(),
             enabled: true,
             offset_dip: 42,
+            left_offset_dip: Some(4),
         }];
         merge_settings_edits(&mut on_disk, &observed, &desired);
         assert_eq!(on_disk.poll_interval_ms, POLL_1_MIN);

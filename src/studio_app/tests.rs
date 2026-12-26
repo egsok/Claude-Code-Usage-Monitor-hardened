@@ -1154,12 +1154,14 @@ fn studio_auto_eject_edit_preserves_positions_and_survives_unrelated_stale_edits
             name: "Left".into(),
             enabled: true,
             offset_dip: 42,
+            left_offset_dip: Some(4),
         },
         crate::monitors::MonitorSetting {
             id: "display-disconnected".into(),
             name: "Disconnected".into(),
             enabled: true,
             offset_dip: 180,
+            left_offset_dip: None,
         },
     ];
     app_settings::update_settings(|settings| {
