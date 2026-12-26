@@ -1,10 +1,13 @@
 use super::*;
 
 pub(super) fn show_context_menu_document(
-    hwnd: HWND,
+    source: managed::MenuSource,
     reference: Option<&str>,
     origin: Option<(usize, String)>,
 ) {
+    if !source.active() {
+        return;
+    }
     let document = match context_menu::resolve_context_menu(reference) {
         Ok(document) => document,
         Err(error) => {
@@ -33,24 +36,30 @@ pub(super) fn show_context_menu_document(
         let monitors = managed::append_menu(menu);
         let mut point = POINT::default();
         let _ = GetCursorPos(&mut point);
-        let _ = SetForegroundWindow(hwnd);
+        // A shell child would activate Explorer and can cancel the popup.
+        let owner = controller_for(source.hwnd.to_hwnd());
+        let _ = SetForegroundWindow(owner);
         let selected = TrackPopupMenu(
             menu,
             TPM_RIGHTBUTTON | TPM_RETURNCMD,
             point.x,
             point.y,
             None,
-            hwnd,
+            owner,
             None,
         )
         .0 as usize;
+        let _ = PostMessageW(Some(owner), WM_NULL, WPARAM(0), LPARAM(0));
         let _ = DestroyMenu(menu);
-        if managed::menu_command(hwnd, selected, &monitors) {
+        if selected == 0 || !source.active() {
+            return;
+        }
+        if managed::menu_command(source, selected, &monitors) {
             return;
         }
         if selected >= 1_000 {
             if let Some(action) = actions.get(selected - 1_000).cloned() {
-                execute_context_menu_action(hwnd, action, origin);
+                execute_context_menu_action(source, action, origin);
             }
         }
     }
@@ -302,10 +311,11 @@ pub(super) fn context_menu_widget_origin(theme: &ThemeDocument) -> Option<(usize
 }
 
 pub(super) fn execute_context_menu_action(
-    hwnd: HWND,
+    menu_source: managed::MenuSource,
     action: ContextMenuAction,
     origin: Option<(usize, String)>,
 ) {
+    let hwnd = menu_source.hwnd.to_hwnd();
     let static_command = match &action {
         ContextMenuAction::OpenDashboard => Some(IDM_DASHBOARD),
         ContextMenuAction::Refresh => Some(1),
@@ -363,24 +373,28 @@ pub(super) fn execute_context_menu_action(
                 .and_then(|state| state.active_theme.as_ref())
                 .and_then(context_menu_widget_origin);
             if let Some((surface_index, root_id)) = target {
-                let _ =
-                    execute_mouse_action_source(surface_index, &root_id, "toggle(self, render)");
+                let _ = execute_mouse_action_source(
+                    menu_source,
+                    surface_index,
+                    &root_id,
+                    "toggle(self, render)",
+                );
             }
         }
-        ContextMenuAction::LegacyResetPosition => managed::reset_position(hwnd),
+        ContextMenuAction::LegacyResetPosition => managed::reset_position(menu_source),
         ContextMenuAction::ToggleLayerRender { target } => {
             let Some((surface_index, self_id)) = context_menu_action_origin(origin) else {
                 return;
             };
             let target = target.replace('\\', "\\\\").replace('"', "\\\"");
             let source = format!("toggle(\"{target}\", render)");
-            let _ = execute_mouse_action_source(surface_index, &self_id, &source);
+            let _ = execute_mouse_action_source(menu_source, surface_index, &self_id, &source);
         }
         ContextMenuAction::LayerActions { actions } => {
             let Some((surface_index, self_id)) = context_menu_action_origin(origin) else {
                 return;
             };
-            let _ = execute_mouse_action_source(surface_index, &self_id, &actions);
+            let _ = execute_mouse_action_source(menu_source, surface_index, &self_id, &actions);
         }
         ContextMenuAction::OpenUrl { url } => {
             open_web_url(hwnd, &url, "context menu URL could not be opened")

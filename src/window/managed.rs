@@ -4,6 +4,7 @@ use super::*;
 #[derive(Clone)]
 pub(super) struct ManagedWindow {
     pub hwnd: SendHwnd,
+    instance: u64,
     pub surface_index: usize,
     pub monitor_id: Option<String>,
     pub temporary: bool,
@@ -14,6 +15,75 @@ pub(super) struct ManagedWindow {
     parent: Option<SendHwnd>,
     auto_ejected: bool,
     drag: Option<Drag>,
+}
+
+// The controller can outlive a popup's originating copy. A recycled HWND must
+// never turn a per-copy reset into a reset of a different copy or all displays.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct MenuSource {
+    pub hwnd: SendHwnd,
+    instance: Option<u64>,
+}
+
+impl ManagedWindow {
+    fn reuse_window(&mut self, previous: Self) {
+        self.hwnd = previous.hwnd;
+        self.instance = previous.instance;
+        self.drag = previous.drag;
+        self.auto_ejected = previous.auto_ejected;
+    }
+
+    fn menu_source(&self) -> MenuSource {
+        MenuSource {
+            hwnd: self.hwnd,
+            instance: Some(self.instance),
+        }
+    }
+}
+
+impl MenuSource {
+    pub(super) fn global(hwnd: HWND) -> Self {
+        Self {
+            hwnd: SendHwnd::from_hwnd(hwnd),
+            instance: None,
+        }
+    }
+
+    pub(super) fn for_window(hwnd: HWND) -> Option<Self> {
+        Self::from_state(lock_state().as_ref()?, hwnd)
+    }
+
+    fn from_state(state: &AppState, hwnd: HWND) -> Option<Self> {
+        state
+            .managed_windows
+            .iter()
+            .find(|c| c.hwnd.to_hwnd() == hwnd)
+            .map(ManagedWindow::menu_source)
+            .or_else(|| unmanaged_surface_index(state, hwnd).map(|_| Self::global(hwnd)))
+    }
+
+    // Only an explicitly global command can resolve to Ok(None).
+    fn resolve(self, copies: &[ManagedWindow]) -> Result<Option<&ManagedWindow>, ()> {
+        if self.instance.is_none() {
+            return Ok(None);
+        }
+        copies
+            .iter()
+            .find(|c| c.menu_source() == self)
+            .map(Some)
+            .ok_or(())
+    }
+
+    fn alive(self) -> bool {
+        self.instance.is_none() || lifecycle::surface_alive(self.hwnd.to_hwnd())
+    }
+
+    pub(super) fn active(self) -> bool {
+        self.alive()
+            && lock_state()
+                .as_ref()
+                .is_some_and(|s| self.resolve(&s.managed_windows).is_ok())
+    }
 }
 
 #[derive(Clone)]
@@ -224,6 +294,7 @@ pub(super) fn reconcile() {
                 let dpi = (scales.get(display_index).copied().unwrap_or(1.0) * 96.0).round() as u32;
                 vec![ManagedWindow {
                     hwnd: SendHwnd(0),
+                    instance: 0,
                     surface_index,
                     monitor_id: None,
                     temporary: false,
@@ -247,6 +318,7 @@ pub(super) fn reconcile() {
                         let display_index = displays.iter().position(|d| d.rect == m.rect)?;
                         Some(ManagedWindow {
                             hwnd: SendHwnd(0),
+                            instance: 0,
                             surface_index,
                             monitor_id: Some(m.id.clone()),
                             temporary,
@@ -289,15 +361,15 @@ pub(super) fn reconcile() {
                     },
                 )
         }) {
-            let previous = old.remove(index);
-            copy.hwnd = previous.hwnd;
-            copy.drag = previous.drag;
-            copy.auto_ejected = previous.auto_ejected;
+            copy.reuse_window(old.remove(index));
         } else {
             let window = unsafe { create_mirror_window() };
             if window.is_invalid() {
                 continue;
             }
+            static NEXT_INSTANCE: std::sync::atomic::AtomicU64 =
+                std::sync::atomic::AtomicU64::new(1);
+            copy.instance = NEXT_INSTANCE.fetch_add(1, Ordering::Relaxed);
             copy.hwnd = SendHwnd::from_hwnd(window);
             diagnose::log(format!(
                 "managed copy created hwnd={window:?} monitor={:?} dpi={} temporary={} surface={}",
@@ -732,8 +804,8 @@ pub(super) unsafe fn window_message(
             if drag.moved {
                 save_state_settings();
                 render_layered();
-            } else if let Some((surface, object)) = mouse_target_at(hwnd, l) {
-                schedule_or_dispatch_click(hwnd, surface, object);
+            } else if let Some(target) = MouseTarget::at(copy.menu_source(), l) {
+                schedule_or_dispatch_click(target);
             }
         }
         WM_CAPTURECHANGED => {
@@ -749,8 +821,12 @@ pub(super) unsafe fn window_message(
         }
         WM_RBUTTONUP => {
             if let Some((surface, object)) = mouse_target_at(hwnd, l) {
-                if dispatch_mouse_event_at(Some(hwnd), surface, &object, MouseEventKind::RightClick)
-                {
+                if dispatch_mouse_event_at(
+                    copy.menu_source(),
+                    surface,
+                    &object,
+                    MouseEventKind::RightClick,
+                ) {
                     return Some(LRESULT(0));
                 }
             }
@@ -760,7 +836,11 @@ pub(super) unsafe fn window_message(
                 .and_then(|t| t.surfaces.get(copy.surface_index))
                 .map(|s| s.id.clone());
             if let Some(id) = id {
-                show_context_menu_document(hwnd, None, Some((copy.surface_index, id)));
+                show_context_menu_document(
+                    copy.menu_source(),
+                    None,
+                    Some((copy.surface_index, id)),
+                );
             }
         }
         WM_DPICHANGED_MSG => {
@@ -861,7 +941,7 @@ fn reset_offsets(settings: &mut [MonitorSetting], copy: Option<&ManagedWindow>) 
     }
 }
 
-pub(super) fn menu_command(hwnd: HWND, id: usize, ids: &[String]) -> bool {
+pub(super) fn menu_command(source: MenuSource, id: usize, ids: &[String]) -> bool {
     if !matches!(id, MENU_RESET | MENU_FLOATING | MENU_VISIBLE)
         && !(MENU_MONITOR_FIRST..MENU_MONITOR_FIRST + ids.len()).contains(&id)
     {
@@ -880,14 +960,20 @@ pub(super) fn menu_command(hwnd: HWND, id: usize, ids: &[String]) -> bool {
             y: display.rect.top + 64,
         })
         .unwrap_or_default();
+    // A native query above may have dispatched a destruction notification.
+    if !source.alive() {
+        return true;
+    }
     {
         let mut state = lock_state();
         let Some(s) = state.as_mut() else {
             return true;
         };
+        let Ok(copy) = source.resolve(&s.managed_windows) else {
+            return true;
+        };
         match id {
             MENU_RESET => {
-                let copy = s.managed_windows.iter().find(|c| c.hwnd.to_hwnd() == hwnd);
                 reset_offsets(&mut s.monitor_settings, copy);
                 if copy.is_none_or(|c| c.monitor_id.is_none()) {
                     if let Some(placement) = s.managed_placement.as_mut() {
@@ -940,11 +1026,11 @@ pub(super) fn toggle_visible() -> bool {
     if lock_state().as_ref().and_then(primary_index).is_none() {
         return false;
     }
-    menu_command(HWND::default(), MENU_VISIBLE, &[])
+    menu_command(MenuSource::global(HWND::default()), MENU_VISIBLE, &[])
 }
 
-pub(super) fn reset_position(hwnd: HWND) {
-    menu_command(hwnd, MENU_RESET, &[]);
+pub(super) fn reset_position(source: MenuSource) {
+    menu_command(source, MENU_RESET, &[]);
 }
 
 #[cfg(test)]
@@ -954,6 +1040,7 @@ mod tests {
     fn taskbar_copy(dpi: u32, right: i32, left: Option<i32>) -> ManagedWindow {
         ManagedWindow {
             hwnd: SendHwnd(0),
+            instance: 1,
             surface_index: 0,
             monitor_id: Some("A".into()),
             temporary: false,
@@ -1161,6 +1248,57 @@ mod tests {
     }
 
     #[test]
+    fn copy_menu_rejects_a_retired_window_even_if_its_handle_is_reused() {
+        let mut original = taskbar_copy(96, 42, Some(4));
+        original.hwnd = SendHwnd(17);
+        let source = original.menu_source();
+        let mut current = taskbar_copy(144, 42, Some(4));
+        current.instance = 0;
+        current.reuse_window(original);
+        assert_eq!(current.dpi, 144);
+        let same = source.resolve(std::slice::from_ref(&current));
+        assert!(matches!(same, Ok(Some(_))));
+        assert!(source.resolve(&[]).is_err());
+        current.instance += 1;
+        assert!(source.resolve(std::slice::from_ref(&current)).is_err());
+        current.monitor_id = Some("B".into());
+        assert!(source.resolve(&[current]).is_err());
+    }
+
+    #[test]
+    fn tray_and_copy_keep_distinct_targets_even_with_the_same_hwnd() {
+        let mut state = placement_regression_tests::state_for(
+            ThemeDocument::starter(),
+            PlacementOverride {
+                nest: "taskbar".into(),
+                monitor_index: 0,
+                monitor_device: None,
+                screen_x: 0,
+                screen_y: 0,
+                tray_offset: 0,
+                floating_host: None,
+            },
+        );
+        let mut copy = taskbar_copy(96, 42, Some(4));
+        copy.hwnd = SendHwnd(17);
+        let hwnd = copy.hwnd.to_hwnd();
+        state.managed_windows.push(copy);
+        let tray = MouseTarget::tray(hwnd, 0, "root".into());
+        let hovered = MouseTarget {
+            menu_source: MenuSource::from_state(&state, hwnd).unwrap(),
+            ..tray.clone()
+        };
+        assert_ne!(hovered, tray);
+        let tray_reset = tray.menu_source.resolve(&state.managed_windows);
+        assert!(matches!(tray_reset, Ok(None)));
+        state.managed_windows.clear();
+        assert!(hovered.menu_source.resolve(&state.managed_windows).is_err());
+        assert_eq!(MenuSource::from_state(&state, hwnd), None);
+        state.mirror_hwnds.push(SendHwnd(17));
+        assert_eq!(MenuSource::from_state(&state, hwnd), Some(tray.menu_source));
+    }
+
+    #[test]
     fn fallback_and_reset_respect_per_device_anchors() {
         let mut settings = ["A", "B"].map(|id| MonitorSetting {
             id: id.into(),
@@ -1170,15 +1308,18 @@ mod tests {
             left_offset_dip: Some(4),
         });
         let mut copy = taskbar_copy(96, 42, Some(4));
+        let tray = MenuSource::global(HWND::default());
         copy.temporary = true;
         assert_eq!(taskbar_offsets(&settings, "A", true), (0, None));
-        reset_offsets(&mut settings, Some(&copy));
+        let copies = std::slice::from_ref(&copy);
+        reset_offsets(&mut settings, copy.menu_source().resolve(copies).unwrap());
         assert_eq!(taskbar_offsets(&settings, "A", false), (42, Some(4)));
         copy.temporary = false;
-        reset_offsets(&mut settings, Some(&copy));
+        let copies = std::slice::from_ref(&copy);
+        reset_offsets(&mut settings, copy.menu_source().resolve(copies).unwrap());
         assert_eq!(taskbar_offsets(&settings, "A", false), (0, None));
         assert_eq!(taskbar_offsets(&settings, "B", false), (42, Some(4)));
-        reset_offsets(&mut settings, None);
+        reset_offsets(&mut settings, tray.resolve(copies).unwrap());
         assert_eq!(taskbar_offsets(&settings, "B", false), (0, None));
     }
 
@@ -1203,6 +1344,7 @@ mod tests {
         for (display_index, dpi, offset, left) in [(0, 144, 37, Some(8)), (1, 96, 91, None)] {
             let copy = ManagedWindow {
                 hwnd: SendHwnd(0),
+                instance: 1,
                 surface_index: 0,
                 monitor_id: Some(format!("device-{display_index}")),
                 temporary: false,

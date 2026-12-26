@@ -9,6 +9,10 @@ pub(super) fn surface_index_for_window(state: &AppState, hwnd: HWND) -> Option<u
     {
         return Some(copy.surface_index);
     }
+    unmanaged_surface_index(state, hwnd)
+}
+
+pub(super) fn unmanaged_surface_index(state: &AppState, hwnd: HWND) -> Option<usize> {
     if state.surface_hwnd.to_hwnd() == hwnd {
         return Some(0);
     }
@@ -77,16 +81,8 @@ pub(super) fn mouse_handler_exists(
     })
 }
 
-pub(super) fn dispatch_mouse_event(
-    surface_index: usize,
-    object_id: &str,
-    event: MouseEventKind,
-) -> bool {
-    dispatch_mouse_event_at(None, surface_index, object_id, event)
-}
-
 pub(super) fn dispatch_mouse_event_at(
-    menu_owner: Option<HWND>,
+    menu_source: managed::MenuSource,
     surface_index: usize,
     object_id: &str,
     event: MouseEventKind,
@@ -106,19 +102,11 @@ pub(super) fn dispatch_mouse_event_at(
         };
         source
     };
-    execute_mouse_action_source_at(menu_owner, surface_index, object_id, &source)
+    execute_mouse_action_source(menu_source, surface_index, object_id, &source)
 }
 
 pub(super) fn execute_mouse_action_source(
-    surface_index: usize,
-    object_id: &str,
-    source: &str,
-) -> bool {
-    execute_mouse_action_source_at(None, surface_index, object_id, source)
-}
-
-fn execute_mouse_action_source_at(
-    menu_owner: Option<HWND>,
+    menu_source: managed::MenuSource,
     surface_index: usize,
     object_id: &str,
     source: &str,
@@ -164,7 +152,7 @@ fn execute_mouse_action_source_at(
                         open_web_url(owner, &url, "mouse action URL could not be opened")
                     }
                     MouseActionEffect::ShowContextMenu(menu) => show_context_menu_document(
-                        menu_owner.unwrap_or(owner),
+                        menu_source,
                         menu.as_deref(),
                         Some((surface_index, object_id.to_string())),
                     ),
@@ -181,21 +169,45 @@ fn execute_mouse_action_source_at(
     }
 }
 
-pub(super) fn schedule_or_dispatch_click(hwnd: HWND, surface_index: usize, object_id: String) {
-    let has_click = mouse_handler_exists(surface_index, &object_id, MouseEventKind::Click);
-    if !has_click {
+impl MouseTarget {
+    pub(super) fn at(menu_source: managed::MenuSource, lparam: LPARAM) -> Option<Self> {
+        let (surface_index, object_id) = mouse_target_at(menu_source.hwnd.to_hwnd(), lparam)?;
+        Some(Self {
+            menu_source,
+            surface_index,
+            object_id,
+        })
+    }
+
+    pub(super) fn tray(hwnd: HWND, surface_index: usize, object_id: String) -> Self {
+        // Tray messages can be forwarded through a managed surface.
+        Self {
+            menu_source: managed::MenuSource::global(hwnd),
+            surface_index,
+            object_id,
+        }
+    }
+
+    pub(super) fn handles(&self, event: MouseEventKind) -> bool {
+        mouse_handler_exists(self.surface_index, &self.object_id, event)
+    }
+
+    pub(super) fn dispatch(&self, event: MouseEventKind) -> bool {
+        dispatch_mouse_event_at(self.menu_source, self.surface_index, &self.object_id, event)
+    }
+}
+
+pub(super) fn schedule_or_dispatch_click(target: MouseTarget) {
+    if !target.handles(MouseEventKind::Click) {
         return;
     }
-    if mouse_handler_exists(surface_index, &object_id, MouseEventKind::DoubleClick) {
+    if target.handles(MouseEventKind::DoubleClick) {
         let owner = {
             let mut state = lock_state();
             let Some(state) = state.as_mut() else {
                 return;
             };
-            state.pending_mouse_click = Some(PendingMouseClick {
-                surface_index,
-                object_id,
-            });
+            state.pending_mouse_click = Some(target);
             state.hwnd.to_hwnd()
         };
         unsafe {
@@ -208,13 +220,12 @@ pub(super) fn schedule_or_dispatch_click(hwnd: HWND, surface_index: usize, objec
             );
         }
     } else {
-        let _ = dispatch_mouse_event(surface_index, &object_id, MouseEventKind::Click);
+        let _ = target.dispatch(MouseEventKind::Click);
     }
-    let _ = hwnd;
 }
 
-pub(super) fn dispatch_double_click(hwnd: HWND, surface_index: usize, object_id: String) {
-    if !mouse_handler_exists(surface_index, &object_id, MouseEventKind::DoubleClick) {
+pub(super) fn dispatch_double_click(target: MouseTarget) {
+    if !target.handles(MouseEventKind::DoubleClick) {
         return;
     }
     let owner = {
@@ -229,16 +240,18 @@ pub(super) fn dispatch_double_click(hwnd: HWND, surface_index: usize, object_id:
     unsafe {
         let _ = kill_controller_timer(Some(owner), TIMER_MOUSE_CLICK);
     }
-    let _ = dispatch_mouse_event(surface_index, &object_id, MouseEventKind::DoubleClick);
-    let _ = hwnd;
+    let _ = target.dispatch(MouseEventKind::DoubleClick);
 }
 
 pub(super) fn update_mouse_hover(hwnd: HWND, lparam: LPARAM) {
+    let Some(source) = managed::MenuSource::for_window(hwnd) else {
+        return;
+    };
     track_mouse_hover_with(hwnd, widget_tooltip::visible_for(hwnd), |tracking| unsafe {
         TrackMouseEvent(tracking)
     });
     for _ in 0..4 {
-        let target = mouse_target_at(hwnd, lparam);
+        let target = MouseTarget::at(source, lparam);
         let previous = {
             let mut state = lock_state();
             let Some(state) = state.as_mut() else {
@@ -249,11 +262,11 @@ pub(super) fn update_mouse_hover(hwnd: HWND, lparam: LPARAM) {
             }
             std::mem::replace(&mut state.hovered_mouse_layer, target.clone())
         };
-        if let Some((surface, object)) = previous {
-            let _ = dispatch_mouse_event(surface, &object, MouseEventKind::MouseLeave);
+        if let Some(previous) = previous {
+            let _ = previous.dispatch(MouseEventKind::MouseLeave);
         }
-        if let Some((surface, object)) = &target {
-            let _ = dispatch_mouse_event(*surface, object, MouseEventKind::MouseEnter);
+        if let Some(target) = target {
+            let _ = target.dispatch(MouseEventKind::MouseEnter);
         }
     }
     diagnose::log("mouse enter/leave actions did not stabilize after four transitions");
@@ -298,6 +311,7 @@ fn track_mouse_hover_with(
 }
 
 pub(super) fn clear_mouse_hover(hwnd: HWND) {
+    let source = managed::MenuSource::for_window(hwnd);
     widget_tooltip::hide_for(hwnd);
     let previous = {
         let mut state = lock_state();
@@ -305,41 +319,38 @@ pub(super) fn clear_mouse_hover(hwnd: HWND) {
             return;
         };
         let surface = surface_index_for_window(state, hwnd);
-        if state
-            .hovered_mouse_layer
-            .as_ref()
-            .is_none_or(|(hovered, _)| Some(*hovered) != surface)
-        {
+        if state.hovered_mouse_layer.as_ref().is_none_or(|hovered| {
+            Some(hovered.menu_source) != source || Some(hovered.surface_index) != surface
+        }) {
             return;
         }
         state.hovered_mouse_layer.take()
     };
-    if let Some((surface, object)) = previous {
-        let _ = dispatch_mouse_event(surface, &object, MouseEventKind::MouseLeave);
+    if let Some(previous) = previous {
+        let _ = previous.dispatch(MouseEventKind::MouseLeave);
     }
 }
 
-pub(super) fn update_tray_mouse_hover(hwnd: HWND, surface_index: usize, object_id: String) {
-    let target = Some((surface_index, object_id));
+pub(super) fn update_tray_mouse_hover(target: MouseTarget) {
+    let hwnd = target.menu_source.hwnd.to_hwnd();
     let previous = {
-        let mut state = lock_state();
-        let Some(state) = state.as_mut() else {
+        let mut guard = lock_state();
+        let Some(state) = guard.as_mut() else {
             return;
         };
-        if state.hovered_mouse_layer == target {
+        if state.hovered_mouse_layer.as_ref() == Some(&target) {
+            drop(guard);
             unsafe {
                 set_controller_timer(Some(hwnd), TIMER_TRAY_HOVER, 100, None);
             }
             return;
         }
-        std::mem::replace(&mut state.hovered_mouse_layer, target.clone())
+        state.hovered_mouse_layer.replace(target.clone())
     };
-    if let Some((surface, object)) = previous {
-        let _ = dispatch_mouse_event(surface, &object, MouseEventKind::MouseLeave);
+    if let Some(previous) = previous {
+        let _ = previous.dispatch(MouseEventKind::MouseLeave);
     }
-    if let Some((surface, object)) = target {
-        let _ = dispatch_mouse_event(surface, &object, MouseEventKind::MouseEnter);
-    }
+    let _ = target.dispatch(MouseEventKind::MouseEnter);
     unsafe {
         set_controller_timer(Some(hwnd), TIMER_TRAY_HOVER, 100, None);
     }
@@ -353,13 +364,16 @@ pub(super) fn clear_tray_mouse_hover_if_left(hwnd: HWND) {
         };
         state.hovered_mouse_layer.clone().map(|target| {
             let is_tray = state.active_theme.as_ref().is_some_and(|theme| {
-                theme.surfaces.get(target.0).is_some_and(|surface| {
-                    surface
-                        .placement
-                        .nest
-                        .resolve(surface.placement.reference.region)
-                        == SurfaceNest::TrayIcon
-                })
+                theme
+                    .surfaces
+                    .get(target.surface_index)
+                    .is_some_and(|surface| {
+                        surface
+                            .placement
+                            .nest
+                            .resolve(surface.placement.reference.region)
+                            == SurfaceNest::TrayIcon
+                    })
             });
             (target, is_tray)
         })
@@ -370,7 +384,7 @@ pub(super) fn clear_tray_mouse_hover_if_left(hwnd: HWND) {
         }
         return;
     };
-    if tray_icon::cursor_over_themed_icon(controller_for(hwnd), target.0) {
+    if tray_icon::cursor_over_themed_icon(controller_for(hwnd), target.surface_index) {
         return;
     }
     let previous = lock_state().as_mut().and_then(|state| {
@@ -381,8 +395,8 @@ pub(super) fn clear_tray_mouse_hover_if_left(hwnd: HWND) {
     unsafe {
         let _ = kill_controller_timer(Some(hwnd), TIMER_TRAY_HOVER);
     }
-    if let Some((surface, object)) = previous {
-        let _ = dispatch_mouse_event(surface, &object, MouseEventKind::MouseLeave);
+    if let Some(previous) = previous {
+        let _ = previous.dispatch(MouseEventKind::MouseLeave);
     }
 }
 

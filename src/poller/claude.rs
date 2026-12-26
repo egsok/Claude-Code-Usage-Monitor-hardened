@@ -309,7 +309,14 @@ fn usable_credentials_with(
 }
 
 fn read_first_credentials() -> Option<Credentials> {
-    credential_sources_in_order().find_map(|source| read_credentials_from_source(&source))
+    first_readable(credential_sources_in_order(), read_credentials_from_source)
+}
+
+fn first_readable(
+    mut sources: impl Iterator<Item = CredentialSource>,
+    mut read: impl FnMut(&CredentialSource) -> Option<Credentials>,
+) -> Option<Credentials> {
+    sources.find_map(|source| read(&source))
 }
 
 fn read_windows_credentials(path: &Path) -> Option<Credentials> {
@@ -938,6 +945,30 @@ mod tests {
             assert_eq!(data.limits[0].usage.percentage, 43.0);
         }
     }
+    #[test]
+    fn automatic_discovery_stops_at_the_first_readable_desktop_login_even_if_expired() {
+        let sources = ["old", "current"].map(|name| CredentialSource::DesktopApp(name.into()));
+        let first = first_readable(sources.into_iter(), |source| {
+            let CredentialSource::DesktopApp(path) = source else {
+                unreachable!()
+            };
+            Some(Credentials {
+                access_token: "fixture".into(),
+                expires_at: Some(if path == Path::new("old") {
+                    0
+                } else {
+                    i64::MAX
+                }),
+                source: CredentialSource::DesktopApp(path.clone()),
+            })
+        })
+        .unwrap();
+        assert!(matches!(
+            usable_credentials_with(first, |_| panic!("already a desktop login")),
+            Err(PollError::TokenExpired)
+        ));
+    }
+
     #[test]
     fn expired_windows_token_can_use_existing_desktop_cache_without_refresh() {
         let path = PathBuf::from("fixture/.credentials.json");

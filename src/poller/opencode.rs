@@ -191,16 +191,7 @@ fn fetch_go_status(
     credentials: &DashboardCredentials,
     url: &str,
 ) -> Result<DashboardUsage, PollError> {
-    let cookie = if credentials.auth_cookie.split(';').any(|part| {
-        let part = part.trim_start();
-        part.starts_with("auth=") || part.starts_with("__Host-console_session=")
-    }) {
-        credentials.auth_cookie.clone()
-    } else {
-        // Bare legacy auth values may contain '=' padding; that alone does
-        // not identify a complete Cookie header.
-        format!("auth={}", credentials.auth_cookie)
-    };
+    let cookie = cookie_header(&credentials.auth_cookie);
 
     let mut response = match build_agent()?
         .get(url)
@@ -212,7 +203,13 @@ fn fetch_go_status(
         .and_then(super::check_http_status)
     {
         Ok(response) => response,
-        Err(ureq::Error::StatusCode(401 | 403)) => return Err(PollError::AuthRequired),
+        Err(ureq::Error::StatusCode(status @ (401 | 403))) => {
+            diagnose::log(format!(
+                "OpenCode Go console returned {status} for cookie {}",
+                cookie_names(&cookie)
+            ));
+            return Err(PollError::AuthRequired);
+        }
         Err(error) => {
             diagnose::log_error("OpenCode Go status request failed", error);
             return Err(PollError::RequestFailed);
@@ -227,6 +224,41 @@ fn fetch_go_status(
             PollError::RequestFailed
         })?;
     usage_from_status(status)
+}
+
+fn cookie_header(value: &str) -> String {
+    if value.split(';').any(|part| {
+        let part = part.trim_start();
+        part.starts_with("auth=") || part.starts_with("__Host-console_session=")
+    }) {
+        value.to_owned()
+    } else {
+        format!("{}={value}", bare_cookie_name(value))
+    }
+}
+
+/// Names the cookie for a value configured without one. Console sessions are
+/// `st_` tokens sent as `__Host-console_session`; other bare values are legacy
+/// `auth` cookies, which may contain '=' padding.
+fn bare_cookie_name(value: &str) -> &'static str {
+    if value.starts_with("st_") {
+        "__Host-console_session"
+    } else {
+        "auth"
+    }
+}
+
+/// Unrecognized names may themselves contain fragments of pasted credentials.
+fn cookie_names(cookie: &str) -> String {
+    cookie
+        .split(';')
+        .filter_map(|part| match part.trim_start().split_once('=')?.0 {
+            "auth" => Some("auth"),
+            "__Host-console_session" => Some("__Host-console_session"),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn usage_from_status(status: Option<GoStatus>) -> Result<DashboardUsage, PollError> {
@@ -522,6 +554,11 @@ mod tests {
         for (cookie, expected) in [
             ("test-token", "auth=test-token"),
             ("test-token==", "auth=test-token=="),
+            (
+                "st_0123abcd-ef45-6789-abcd-ef0123456789",
+                "__Host-console_session=st_0123abcd-ef45-6789-abcd-ef0123456789",
+            ),
+            ("Fe26.2**sealed", "auth=Fe26.2**sealed"),
             ("auth=test-token; theme=dark", "auth=test-token; theme=dark"),
             (
                 "__Host-console_session=SessionToken==",
@@ -556,6 +593,36 @@ mod tests {
             assert!(request.contains("\r\nx-org-id: wrk_example\r\n"));
             assert!(request.contains("\r\naccept: application/json\r\n"));
         }
+    }
+
+    #[test]
+    fn cookie_header_distinguishes_bare_sessions_from_complete_headers() {
+        assert_eq!(
+            cookie_header("st_fixture=="),
+            "__Host-console_session=st_fixture=="
+        );
+        assert_eq!(cookie_header("test-token=="), "auth=test-token==");
+        assert_eq!(cookie_header("Fe26.2**sealed"), "auth=Fe26.2**sealed");
+        for header in [
+            "auth=st_fixture",
+            "theme=dark; __Host-console_session=st_fixture; other=value",
+            "auth=; __Host-console_session=st_fixture",
+        ] {
+            assert_eq!(cookie_header(header), header);
+        }
+    }
+
+    #[test]
+    fn auth_failure_diagnostics_name_cookies_without_values() {
+        let header = cookie_header("before==; auth=; __Host-console_session=st_fixture; after==");
+        assert_eq!(cookie_names(&header), "auth, __Host-console_session");
+        assert_eq!(cookie_names("x;fragment=="), "");
+        assert_eq!(cookie_names(&cookie_header("x;fragment==")), "auth");
+        assert_eq!(
+            cookie_names(&cookie_header("st_fixture")),
+            "__Host-console_session"
+        );
+        assert_eq!(cookie_names(&cookie_header("Fe26.2**sealed==")), "auth");
     }
 
     #[test]

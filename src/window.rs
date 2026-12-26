@@ -51,7 +51,7 @@ use crate::tray_icon;
 use crate::updater::{self, ReleaseDescriptor, UpdateCheckResult};
 
 /// Copyable HWND value used by the watchdog after the UI thread publishes it.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct SendHwnd(isize);
 
 // SAFETY: this wrapper never transfers ownership of a window. Cross-thread users
@@ -155,13 +155,14 @@ struct AppState {
     mirror_hwnds: Vec<SendHwnd>,
     desktop_hwnds: Vec<Option<SendHwnd>>,
     mouse_action_overrides: HashMap<MouseActionOverrideKey, theme_engine::Expression>,
-    hovered_mouse_layer: Option<(usize, String)>,
-    pending_mouse_click: Option<PendingMouseClick>,
+    hovered_mouse_layer: Option<MouseTarget>,
+    pending_mouse_click: Option<MouseTarget>,
     suppress_next_left_up: bool,
 }
 
-#[derive(Clone, Debug)]
-struct PendingMouseClick {
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct MouseTarget {
+    menu_source: managed::MenuSource,
     surface_index: usize,
     object_id: String,
 }
@@ -2146,6 +2147,7 @@ unsafe extern "system" fn mirror_wnd_proc(
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            let source = managed::MenuSource::for_window(hwnd);
             widget_tooltip::hide();
             let suppressed = {
                 let mut state = lock_state();
@@ -2156,23 +2158,25 @@ unsafe extern "system" fn mirror_wnd_proc(
                 })
             };
             if !suppressed {
-                if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                    schedule_or_dispatch_click(hwnd, surface, object);
+                if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                    schedule_or_dispatch_click(target);
                 }
             }
             LRESULT(0)
         }
         WM_LBUTTONDBLCLK => {
+            let source = managed::MenuSource::for_window(hwnd);
             widget_tooltip::hide();
-            if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                dispatch_double_click(hwnd, surface, object);
+            if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                dispatch_double_click(target);
             }
             LRESULT(0)
         }
         WM_RBUTTONUP => {
+            let source = managed::MenuSource::for_window(hwnd);
             widget_tooltip::hide();
-            if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                let _ = dispatch_mouse_event(surface, &object, MouseEventKind::RightClick);
+            if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                let _ = target.dispatch(MouseEventKind::RightClick);
             }
             LRESULT(0)
         }

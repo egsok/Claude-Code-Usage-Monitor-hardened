@@ -117,11 +117,7 @@ pub(super) unsafe extern "system" fn wnd_proc(
                         .as_mut()
                         .and_then(|state| state.pending_mouse_click.take());
                     if let Some(pending) = pending {
-                        let _ = dispatch_mouse_event(
-                            pending.surface_index,
-                            &pending.object_id,
-                            MouseEventKind::Click,
-                        );
+                        let _ = pending.dispatch(MouseEventKind::Click);
                     }
                 }
                 TIMER_TRAY_HOVER => {
@@ -392,20 +388,23 @@ pub(super) unsafe extern "system" fn wnd_proc(
             LRESULT(0)
         }
         WM_LBUTTONDBLCLK => {
+            let source = managed::MenuSource::for_window(hwnd);
             widget_tooltip::hide();
-            if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                dispatch_double_click(hwnd, surface, object);
+            if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                dispatch_double_click(target);
             }
             LRESULT(0)
         }
         WM_RBUTTONUP => {
+            let source = managed::MenuSource::for_window(hwnd);
             widget_tooltip::hide();
-            if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                let _ = dispatch_mouse_event(surface, &object, MouseEventKind::RightClick);
+            if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                let _ = target.dispatch(MouseEventKind::RightClick);
             }
             LRESULT(0)
         }
         WM_LBUTTONUP => {
+            let source = managed::MenuSource::for_window(hwnd);
             let released = release_drag_capture_with(
                 || {
                     lock_state()
@@ -632,8 +631,8 @@ pub(super) unsafe extern "system" fn wnd_proc(
                     render_layered();
                 }
             } else if released.pending {
-                if let Some((surface, object)) = mouse_target_at(hwnd, lparam) {
-                    schedule_or_dispatch_click(hwnd, surface, object);
+                if let Some(target) = source.and_then(|s| MouseTarget::at(s, lparam)) {
+                    schedule_or_dispatch_click(target);
                 }
             }
             LRESULT(0)
@@ -949,9 +948,10 @@ pub(super) unsafe extern "system" fn wnd_proc(
                         .map(|surface| surface.id.clone())
                 });
                 if let Some(root_id) = root_id {
+                    let target = MouseTarget::tray(hwnd, surface_index, root_id);
                     match tray_message {
                         WM_MOUSEMOVE => {
-                            update_tray_mouse_hover(hwnd, surface_index, root_id);
+                            update_tray_mouse_hover(target);
                             return LRESULT(0);
                         }
                         WM_LBUTTONUP => {
@@ -966,37 +966,24 @@ pub(super) unsafe extern "system" fn wnd_proc(
                             if suppressed {
                                 return LRESULT(0);
                             }
-                            if mouse_handler_exists(surface_index, &root_id, MouseEventKind::Click)
-                            {
-                                schedule_or_dispatch_click(hwnd, surface_index, root_id);
-                            } else if !mouse_handler_exists(
-                                surface_index,
-                                &root_id,
-                                MouseEventKind::DoubleClick,
-                            ) {
+                            if target.handles(MouseEventKind::Click) {
+                                schedule_or_dispatch_click(target);
+                            } else if !target.handles(MouseEventKind::DoubleClick) {
                                 crate::dashboard::show(controller_for(hwnd));
                             }
                             return LRESULT(0);
                         }
                         WM_LBUTTONDBLCLK => {
-                            if mouse_handler_exists(
-                                surface_index,
-                                &root_id,
-                                MouseEventKind::DoubleClick,
-                            ) {
-                                dispatch_double_click(hwnd, surface_index, root_id);
+                            if target.handles(MouseEventKind::DoubleClick) {
+                                dispatch_double_click(target);
                             } else {
                                 crate::dashboard::show(controller_for(hwnd));
                             }
                             return LRESULT(0);
                         }
                         WM_RBUTTONUP | WM_CONTEXTMENU => {
-                            if !dispatch_mouse_event(
-                                surface_index,
-                                &root_id,
-                                MouseEventKind::RightClick,
-                            ) {
-                                show_context_menu_document(hwnd, None, None);
+                            if !target.dispatch(MouseEventKind::RightClick) {
+                                show_context_menu_document(target.menu_source, None, None);
                             }
                             return LRESULT(0);
                         }
@@ -1011,7 +998,7 @@ pub(super) unsafe extern "system" fn wnd_proc(
                     }
                 }
                 tray_icon::TrayAction::ShowContextMenu => {
-                    show_context_menu_document(hwnd, None, None);
+                    show_context_menu_document(managed::MenuSource::global(hwnd), None, None);
                 }
                 tray_icon::TrayAction::None => {}
             }
