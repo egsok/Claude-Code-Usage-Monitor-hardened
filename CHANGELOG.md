@@ -4,6 +4,26 @@ Notable changes to Limitik (formerly Claude Code Usage Monitor) are documented h
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), with
 changes grouped into Added, Changed, Fixed, and Removed where applicable.
 
+## [2.24.2] - 2026-12-26
+
+### Fixed
+
+- On horizontal taskbars, the widget keeps its distance from the nearest edge
+  when columns appear or disappear. After updating, drag the widget horizontally
+  to a new position once on each monitor to set its anchor. Returning it to the
+  starting point keeps the previous anchor.
+- Keep a widget's position reset local to its monitor. If the widget disappears
+  while its menu is open, cancel the command. Reset from the tray still applies
+  to all monitors. Skip redundant window positioning during refreshes.
+- Detect newer Claude Desktop data folders and recognize OpenCode Go session
+  values starting with `st_` without a cookie name.
+- Save account edits when leaving Settings or closing Studio.
+
+### Changed
+
+- Keep the last Claude or Codex account available to disable or edit. Adding
+  the first account to an empty list enables it. Disabled accounts stay off.
+
 ## [2.24.1] - 2026-12-24
 
 ### Fixed

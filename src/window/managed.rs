@@ -1188,6 +1188,42 @@ mod tests {
     }
 
     #[test]
+    fn returning_to_the_start_keeps_the_old_anchor_until_a_deliberate_drop() {
+        let bar = bar_at(-2560, 2560);
+        let mut copy = taskbar_copy(96, 2248, None);
+        let drag = drag_from(bar, None, 8, 304);
+        let drop_at = |dx| {
+            let cursor = POINT { x: dx, y: 90 };
+            dropped_offsets(&copy, &drag, cursor, drag.dock, 304, 4)
+        };
+        for dx in [-3, 0, 3] {
+            assert_eq!(drop_at(dx), None);
+        }
+        assert_eq!(positioned(&copy, bar, None, 154).left - bar.left, 158);
+        let offsets = drop_at(4).unwrap();
+        (copy.offset_dip, copy.left_offset_dip) = offsets;
+        for width in [304, 154, 304] {
+            assert_eq!(positioned(&copy, bar, None, width).left - bar.left, 12);
+        }
+    }
+
+    #[test]
+    fn returning_to_a_clamped_start_does_not_replace_the_saved_gap() {
+        let bar = bar_at(0, 2560);
+        let copy = taskbar_copy(96, 2248, None);
+        let narrow = bar_at(0, 1920);
+        let x = positioned(&copy, narrow, None, 304).left;
+        assert_eq!(x, 0);
+        let drag = drag_from(narrow, None, x, 304);
+        let cursor = drag.cursor;
+        assert_eq!(
+            dropped_offsets(&copy, &drag, cursor, drag.dock, 304, 4),
+            None
+        );
+        assert_eq!(positioned(&copy, bar, None, 304).left, 8);
+    }
+
+    #[test]
     fn no_position_write_for_ambiguous_drag_or_fallback() {
         let mut copy = taskbar_copy(96, 9000, None);
         let mut drag = drag_from(bar_at(-1920, 1920), None, 0, 304);
