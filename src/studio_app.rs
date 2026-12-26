@@ -572,6 +572,7 @@ struct StudioApp {
     diagnostics: studio_diagnostics::DiagnosticsView,
     page: Page,
     settings: SettingsFile,
+    synced_accounts: crate::accounts::AccountSettings,
     synced_poll_interval_ms: u32,
     synced_taskbar_lock: bool,
     poll_interval_editor_generation: u64,
@@ -785,11 +786,19 @@ impl StudioApp {
     }
 
     fn save_window_size(&self) {
+        // Both eframe and WARP exit here, possibly with a text field still focused.
         if let Err(error) = app_settings::update_settings(|settings| {
             settings.dashboard_width = self.settings.dashboard_width;
             settings.dashboard_height = self.settings.dashboard_height;
+            studio_core::apply_account_edits(
+                &mut settings.accounts,
+                &self.synced_accounts,
+                &self.settings.accounts,
+            );
         }) {
-            crate::diagnose::log(format!("dashboard size save failed: {error}"));
+            crate::diagnose::log(format!("dashboard settings save failed: {error}"));
+        } else if self.settings.accounts != self.synced_accounts {
+            self.notify_owner();
         }
     }
 }

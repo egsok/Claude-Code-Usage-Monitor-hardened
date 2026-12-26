@@ -921,6 +921,32 @@ mod tests {
     }
 
     #[test]
+    fn empty_restored_and_unchecked_accounts_never_poll_a_default_source() {
+        let enabled = ProviderSet::from_enabled([ProviderId::Claude, ProviderId::Codex]);
+        let mut settings = AccountSettings::default();
+        let poll = |settings: &AccountSettings| {
+            poll_accounts_with(enabled, settings, |_, _| panic!("unexpected request")).unwrap()
+        };
+        settings.claude.profiles.clear();
+        settings.codex.profiles.clear();
+        assert!(poll(&settings).accounts.is_empty());
+        settings.claude.add();
+        settings.codex.add();
+        let data = poll(&settings);
+        assert_eq!(data.accounts.len(), 2);
+        for account in data.accounts {
+            assert!(account.selected);
+            assert_eq!(account.error, Some(PollError::NoCredentials));
+            assert!(account.source_path.is_none());
+        }
+        for list in [&mut settings.claude, &mut settings.codex] {
+            list.profiles[0].enabled = false;
+            list.add();
+        }
+        assert!(poll(&settings).accounts.is_empty());
+    }
+
+    #[test]
     fn invalid_or_disabled_profiles_make_no_requests() {
         let mut settings = settings();
         settings.claude.profiles[0].config_dir.clear();

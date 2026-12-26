@@ -550,6 +550,7 @@ fn app_with_surfaces(surfaces: Vec<SceneObject>) -> StudioApp {
             settings.language = Some("en-US".into());
             settings
         },
+        synced_accounts: Default::default(),
         synced_poll_interval_ms: SettingsFile::default().poll_interval_ms,
         synced_taskbar_lock: false,
         poll_interval_editor_generation: 0,
@@ -1108,6 +1109,168 @@ fn limits_icons_studio_saves_single_pool_without_enabling_the_other() {
         let actual = app_settings::load_settings();
         assert_eq!(actual.antigravity_gemini_enabled(), gemini);
         assert_eq!(actual.antigravity_external_enabled(), !gemini);
+    }
+}
+
+#[test]
+fn account_text_survives_focus_loss_after_the_edit_frame() {
+    let mut app = app_with_surfaces(ThemeDocument::starter().surfaces);
+    app.settings.accounts.claude.profiles[0].config_dir = "C:/synthetic/claude".into();
+    app.settings.accounts.codex.profiles[0].credentials_path = "C:/synthetic/test.json".into();
+    app.settings.accounts.codex.profiles[0].name = "Work".into();
+    // The widget can change the interval while the fields are being edited.
+    app_settings::update_settings(|current| {
+        current.poll_interval_ms = POLL_5_MIN;
+    })
+    .unwrap();
+    // By the frame reporting lost_focus(), the text is already in both snapshots.
+    app.save_settings(&app.settings.clone());
+    assert!(app.settings_error.is_none());
+    let saved = app_settings::load_settings();
+    assert_eq!(
+        saved.accounts.claude.profiles[0].config_dir,
+        "C:/synthetic/claude"
+    );
+    assert_eq!(
+        saved.accounts.codex.profiles[0].credentials_path,
+        "C:/synthetic/test.json"
+    );
+    assert_eq!(saved.accounts.codex.profiles[0].name, "Work");
+    assert_eq!(saved.poll_interval_ms, POLL_5_MIN);
+    assert_eq!(app.settings.accounts, saved.accounts);
+
+    // A subsequent edit can also restore the original value.
+    app.settings.accounts.claude.profiles[0].config_dir.clear();
+    app.save_settings(&app.settings.clone());
+    let saved = app_settings::load_settings();
+    assert!(saved.accounts.claude.profiles[0].config_dir.is_empty());
+}
+
+#[test]
+fn empty_and_unchecked_account_lists_survive_studio_saves_for_both_providers() {
+    let empty = app_settings::update_settings(|settings| {
+        let accounts = &mut settings.accounts;
+        for list in [&mut accounts.claude, &mut accounts.codex] {
+            let json = r#"{"profiles":[],"used_ids":["default","account_1"]}"#;
+            *list = serde_json::from_str(json).unwrap();
+        }
+    })
+    .unwrap();
+    let mut edited = app_settings::load_settings();
+    for list in [&mut edited.accounts.claude, &mut edited.accounts.codex] {
+        assert!(list.profiles.is_empty());
+        assert!(!list.remove(0));
+        list.add();
+        let added = list.selected().unwrap();
+        assert_eq!(added.id, "account_2");
+        assert!(added.enabled);
+        assert!(added.config_dir.is_empty() && added.credentials_path.is_empty());
+        list.add();
+        assert!(!list.profiles[1].enabled);
+    }
+    studio_core::save_edited_settings(&empty, &edited).unwrap();
+    let saved = app_settings::load_settings();
+    let mut edited = saved.clone();
+    for list in [&mut edited.accounts.claude, &mut edited.accounts.codex] {
+        assert_eq!(list.selected, "account_2");
+        list.profiles[0].enabled = false;
+        list.add();
+    }
+    studio_core::save_edited_settings(&saved, &edited).unwrap();
+    let saved = app_settings::load_settings();
+    for list in [&saved.accounts.claude, &saved.accounts.codex] {
+        assert_eq!(list.profiles.len(), 3);
+        assert!(list.profiles.iter().all(|p| !p.enabled));
+        assert!(list.selected.is_empty());
+        assert!(list.selected().is_none());
+    }
+    let mut edited = saved.clone();
+    for list in [&mut edited.accounts.claude, &mut edited.accounts.codex] {
+        list.profiles[0].enabled = true;
+        list.profiles[2].enabled = true;
+        list.selected = list.profiles[2].id.clone();
+        assert!(list.remove(1));
+    }
+    studio_core::save_edited_settings(&saved, &edited).unwrap();
+    let saved = app_settings::load_settings();
+    for list in [&saved.accounts.claude, &saved.accounts.codex] {
+        assert_eq!(list.selected, "account_4");
+        assert_eq!(list.selected().unwrap().id, "account_4");
+    }
+}
+
+#[test]
+fn pending_account_text_is_saved_on_navigation_and_exit() {
+    fn click(output: &egui::FullOutput, label: &str) -> Vec<egui::Event> {
+        let pos = output
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::epaint::Shape::Text(text) if text.galley.job.text == label => {
+                    let point = text.pos + text.galley.size() / 2.;
+                    shape.clip_rect.contains(point).then_some(point)
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("missing visible control: {label}"));
+        let mut events = vec![egui::Event::PointerMoved(pos)];
+        for pressed in [true, false] {
+            events.push(egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            });
+        }
+        events
+    }
+
+    for destination in [Some("Theme Studio"), Some("Open Theme Studio"), None] {
+        let context = egui::Context::default();
+        configure_style(&context, LanguageId::English);
+        let mut app = app_with_surfaces(vec![root("main")]);
+        app.page = Page::Settings;
+        app.settings = app_settings::update_settings(|settings| {
+            settings.language = Some("en".into());
+            settings.poll_interval_ms = POLL_15_MIN;
+            settings.accounts = Default::default();
+            settings.accounts.claude.add();
+            settings.accounts.claude.profiles[1].name = "Synthetic".into();
+        })
+        .unwrap();
+        app.synced_accounts = app.settings.accounts.clone();
+        let frame = |app: &mut StudioApp, events| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1200.0, 2400.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut output = context.run_ui(input, |ui| app.draw(ui));
+            output.textures_delta.clear();
+            output
+        };
+        let initial = frame(&mut app, vec![]);
+        frame(&mut app, click(&initial, "Synthetic"));
+        let edited = frame(&mut app, vec![egui::Event::Text("X".into())]);
+        let name = app.settings.accounts.claude.profiles[1].name.clone();
+        assert_ne!(name, "Synthetic");
+        let pending = app_settings::load_settings();
+        assert_eq!(pending.accounts.claude.profiles[1].name, "Synthetic");
+        assert_eq!(pending.accounts, app.synced_accounts);
+        app_settings::update_settings(|settings| settings.poll_interval_ms = POLL_5_MIN).unwrap();
+        if let Some(label) = destination {
+            frame(&mut app, click(&edited, label));
+            assert!(app.page == Page::Studio);
+            assert_eq!(app.synced_accounts, app.settings.accounts);
+        } else {
+            eframe::App::on_exit(&mut app, None);
+        }
+        let saved = app_settings::load_settings();
+        assert_eq!(saved.accounts.claude.profiles[1].name, name);
+        assert_eq!(saved.poll_interval_ms, POLL_5_MIN);
     }
 }
 

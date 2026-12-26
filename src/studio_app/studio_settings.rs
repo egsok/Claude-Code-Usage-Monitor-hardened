@@ -365,6 +365,7 @@ fn account_settings(
                 });
         });
         let mut remove = None;
+        let removable = accounts.profiles.len() > 1;
         for (index, profile) in accounts.profiles.iter_mut().enumerate() {
             ui.push_id(profile.id.clone(), |ui| {
                 ui.separator();
@@ -373,7 +374,7 @@ fn account_settings(
                     let name = ui.add(crate::ui::components::text_field::singleline(&mut profile.name)
                         .desired_width(220.0).hint_text(language.text("Account name")));
                     changed |= name.lost_focus();
-                    if ui.button(language.text("Remove")).clicked() { remove = Some(index); }
+                    if ui.add_enabled(removable, egui::Button::new(language.text("Remove"))).clicked() { remove = Some(index); }
                 });
                 ui.label(language.text("Config directory"));
                 let directory = ui.add(crate::ui::components::text_field::singleline(&mut profile.config_dir)
@@ -433,8 +434,7 @@ fn account_settings(
             });
         }
         if let Some(index) = remove {
-            accounts.profiles.remove(index);
-            changed = true;
+            changed |= accounts.remove(index);
         }
         if ui.button(language.text("Add account")).clicked() {
             accounts.add();

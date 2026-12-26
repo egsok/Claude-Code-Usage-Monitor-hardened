@@ -1,4 +1,5 @@
 use super::*;
+use crate::accounts::AccountSettings;
 
 impl IconGridPalette {
     pub(super) fn label(self) -> &'static str {
@@ -31,6 +32,19 @@ pub(super) fn version_label() -> String {
     // The experimental identity is in the window title; keep this narrow footer
     // control the same width as upstream's three-component version.
     format!("v{}", env!("CARGO_PKG_VERSION").split('-').next().unwrap())
+}
+
+pub(super) fn apply_account_edits(
+    current: &mut AccountSettings,
+    previous: &AccountSettings,
+    edited: &AccountSettings,
+) {
+    if previous.claude != edited.claude {
+        current.claude.clone_from(&edited.claude);
+    }
+    if previous.codex != edited.codex {
+        current.codex.clone_from(&edited.codex);
+    }
 }
 
 /// Persist only edits made on this settings page. The monitor can change its
@@ -76,12 +90,7 @@ pub(super) fn save_edited_settings(
         if previous.antigravity_external_enabled() != edited.antigravity_external_enabled() {
             current.set_antigravity_external_enabled(edited.antigravity_external_enabled());
         }
-        if previous.accounts.claude != edited.accounts.claude {
-            current.accounts.claude = edited.accounts.claude.clone();
-        }
-        if previous.accounts.codex != edited.accounts.codex {
-            current.accounts.codex = edited.accounts.codex.clone();
-        }
+        apply_account_edits(&mut current.accounts, &previous.accounts, &edited.accounts);
     })
 }
 
@@ -213,6 +222,7 @@ impl StudioApp {
             update_status: crate::dashboard::read_update_status(owner),
             diagnostics: studio_diagnostics::DiagnosticsView::new(),
             page: initial_page,
+            synced_accounts: settings.accounts.clone(),
             synced_poll_interval_ms: settings.poll_interval_ms,
             synced_taskbar_lock: settings.lock_taskbar,
             poll_interval_editor_generation: 0,
@@ -309,7 +319,10 @@ impl StudioApp {
     }
 
     pub(super) fn save_settings(&mut self, previous: &SettingsFile) {
-        match save_edited_settings(previous, &self.settings) {
+        // Text edits span frames. On focus loss the frame snapshot already contains the edit.
+        let mut previous = previous.clone();
+        previous.accounts.clone_from(&self.synced_accounts);
+        match save_edited_settings(&previous, &self.settings) {
             Ok(settings) => {
                 if self.theme.id == theme_engine::LIMITS_ICONS_THEME_ID
                     && previous.icon_grid_palette != settings.icon_grid_palette
@@ -321,6 +334,7 @@ impl StudioApp {
                     self.preview_dirty = true;
                 }
                 self.settings = settings;
+                self.synced_accounts.clone_from(&self.settings.accounts);
                 self.synced_poll_interval_ms = self.settings.poll_interval_ms;
                 self.synced_taskbar_lock = self.settings.lock_taskbar;
                 self.settings_error = None;
@@ -1101,6 +1115,7 @@ impl StudioApp {
     pub(super) fn shell(&mut self, ui: &mut egui::Ui) {
         const GITHUB_URL: &str = env!("CARGO_PKG_REPOSITORY");
 
+        let was_settings = self.page == Page::Settings;
         let language = self.language();
         let full_height = ui.available_height();
         let menu_width = crate::ui::components::navigation::menu_width(
@@ -1218,6 +1233,17 @@ impl StudioApp {
                 },
             );
         });
+        // Sidebar navigation can skip the last Settings frame and its lost_focus events.
+        if was_settings
+            && self.page != Page::Settings
+            && self.settings.accounts != self.synced_accounts
+        {
+            self.save_settings(&self.settings.clone());
+            if let Some(data) = self.usage.as_mut() {
+                data.select_accounts(&self.settings.accounts);
+            }
+            self.preview_dirty = true;
+        }
     }
 
     pub(super) fn page_header(ui: &mut egui::Ui, title: &str, detail: &str) {

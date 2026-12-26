@@ -98,13 +98,28 @@ impl ProviderAccounts {
 
     pub fn add(&mut self) {
         self.normalize();
+        // An empty legacy list needs a first selection. An unchecked list is intentional.
+        let enabled = self.profiles.is_empty();
         let (id, number) = self.allocate_id();
         self.profiles.push(AccountProfile {
             id,
             name: format!("Account {number}"),
-            enabled: false,
+            enabled,
             ..Default::default()
         });
+        if enabled {
+            self.normalize();
+        }
+    }
+
+    pub fn remove(&mut self, index: usize) -> bool {
+        if self.profiles.len() <= 1 || index >= self.profiles.len() {
+            return false;
+        }
+        let removed = self.profiles.remove(index);
+        self.used_ids.insert(removed.id.to_ascii_lowercase());
+        self.normalize();
+        true
     }
 
     fn allocate_id(&mut self) -> (String, usize) {
@@ -247,6 +262,48 @@ impl AccountProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn last_profile_can_be_disabled_but_never_removed() {
+        let mut accounts = ProviderAccounts::default();
+        for enabled in [true, false] {
+            accounts.profiles[0].enabled = enabled;
+            accounts.normalize();
+            let before = accounts.clone();
+            assert!(!accounts.remove(0));
+            assert_eq!(accounts, before);
+        }
+        accounts.add();
+        assert!(accounts.profiles.iter().all(|p| !p.enabled));
+        assert!(accounts.selected().is_none());
+        assert!(accounts.selected.is_empty());
+        accounts.profiles[1].enabled = true;
+        accounts.normalize();
+        assert_eq!(accounts.selected, "account_1");
+        assert!(accounts.remove(1));
+        assert!(!accounts.profiles[0].enabled);
+        assert!(accounts.selected.is_empty());
+    }
+
+    #[test]
+    fn removal_preserves_selection_and_retires_legacy_ids() {
+        let mut accounts: ProviderAccounts = serde_json::from_str(
+            r#"{"profiles":[{"id":"first"},{"id":"account_1"},{"id":"last"}],"selected":"last"}"#,
+        )
+        .unwrap();
+        let before = accounts.clone();
+        assert!(!accounts.remove(3));
+        assert_eq!(accounts, before);
+        assert!(accounts.remove(1));
+        assert_eq!(accounts.selected, "last");
+        assert!(accounts.remove(1));
+        assert_eq!(accounts.selected, "first");
+        let json = serde_json::to_string(&accounts).unwrap();
+        let mut reloaded: ProviderAccounts = serde_json::from_str(&json).unwrap();
+        reloaded.add();
+        assert_eq!(reloaded.profiles[1].id, "account_2");
+        assert_eq!(reloaded.selected, "first");
+    }
 
     #[test]
     fn deleted_ids_are_not_reused_after_saving_and_restarting() {
